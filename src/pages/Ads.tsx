@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
+import { isPrivateHeroUrl } from '../lib/newsroomImages';
 import { PageHeader, Card, Button, Input, Select, Toggle, Spinner, ErrorBox, Toast, Badge } from '../components/ui';
 import { AD_SIZE_PRESETS, type AdSlot, type MediaAsset } from '../lib/types';
 
@@ -330,7 +331,7 @@ export default function AdsPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               {(media.data || [])
-                .filter((m) => m.kind === 'image' || m.content_type?.startsWith('image/'))
+                .filter((m) => (m.kind === 'image' || m.content_type?.startsWith('image/')) && !isPrivateHeroUrl(m.url))
                 .map((m) => (
                   <button
                     key={m.id}

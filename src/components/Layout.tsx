@@ -126,7 +126,8 @@ export default function Layout() {
   const { member, signOut } = useAuth();
   const connected = import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
   const schedulingEnabled = import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true';
-  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads', ...(schedulingEnabled ? ['/scheduled'] : [])]);
+  const imagesEnabled = import.meta.env.VITE_NEWSROOM_IMAGE_UPLOADS === 'true' && import.meta.env.VITE_NEWSROOM_ALLOW_WRITES === 'true';
+  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads', ...(schedulingEnabled ? ['/scheduled'] : []), ...(imagesEnabled ? ['/media'] : [])]);
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(0);
@@ -370,7 +371,7 @@ export default function Layout() {
                   </p>
                 )}
                 {connected && !(
-                  location.pathname === '/' || location.pathname === '/articles' || location.pathname.startsWith('/articles/') || (schedulingEnabled && location.pathname === '/scheduled') || location.pathname === '/homepage' || location.pathname === '/ads'
+                  location.pathname === '/' || location.pathname === '/articles' || location.pathname.startsWith('/articles/') || (schedulingEnabled && location.pathname === '/scheduled') || (imagesEnabled && location.pathname === '/media') || location.pathname === '/homepage' || location.pathname === '/ads'
                 ) ? (
                   <div className="rounded-xl border border-line bg-paper p-6">
                     <h1 className="text-xl font-extrabold text-ink">This feature is not connected yet</h1>

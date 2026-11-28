@@ -11,6 +11,7 @@ import {
   PageHeader, Card, CardHead, Button, Input, TextArea, Select, Spinner, ErrorBox, Toast, Badge,
 } from '../components/ui';
 import { RichTextEditor } from '../components/RichTextEditor';
+import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
 import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
@@ -99,6 +100,9 @@ export default function ArticleEditor() {
   const [toast, setToast] = useState<string | null>(null);
   const [tagInput, setTagInput] = useState('');
   const [picker, setPicker] = useState<'image' | 'clip' | false>(false);
+  const [pendingUploads, setPendingUploads] = useState<{id:string;started:number}[]>([]);
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [imageUploading, setImageUploading] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [ytUrl, setYtUrl] = useState('');
@@ -245,16 +249,35 @@ export default function ArticleEditor() {
     });
   };
 
-  const onUpload = async (file: File) => {
+  const refreshUploads = async () => {
+    try { setPendingUploads(await pendingPrivateHeroes()); } catch { setRecoveryMessage('Upload recovery is unavailable.'); }
+  };
+  useEffect(() => { if (connected && imageUploadsEnabled()) void refreshUploads(); }, [connected, member?.user_id]);
+  const checkUpload = async (uploadId: string) => {
     try {
-      const row = await uploadFile(file);
+      const outcome = await checkPrivateHero(uploadId);
+      if (outcome.state === 'registered' && outcome.row) {
+        set({image_url:outcome.row.url}); media.reload(true); await acknowledgePrivateHero(uploadId); await refreshUploads();
+        setRecoveryMessage('Recovered image selected. Save the story to keep it.');
+      } else if (outcome.state === 'pending') setRecoveryMessage('Upload is still pending. Check again before retrying.');
+      else if (outcome.state === 'expired') setRecoveryMessage('The upload reservation has expired. The result may still be settling; check again later.');
+      else setRecoveryMessage('The outcome is unknown. Check again later before retrying.');
+    } catch { setRecoveryMessage('Could not check upload status. Try again later.'); }
+  };
+  const onUpload = async (file: File) => {
+    if (imageUploading) return;
+    setImageUploading(true);
+    try {
+      const row = connected ? await uploadPrivateHero(file) : await uploadFile(file);
       set({ image_url: row.url });
       media.reload(true);
       setToast('Image uploaded.');
     } catch (e) {
       setToast(errMsg(e));
     } finally {
-      setTimeout(() => setToast(null), 3000);
+      if (connected && imageUploadsEnabled()) await refreshUploads();
+      setImageUploading(false);
+      setTimeout(() => setToast(null), 5000);
     }
   };
 
@@ -643,7 +666,7 @@ export default function ArticleEditor() {
             <div className="space-y-3 p-5">
               {form.image_url ? (
                 <div className="relative">
-                  <img src={form.image_url} alt="" className="max-h-64 w-full object-cover" />
+                  <NewsroomImage src={form.image_url} alt="" className="max-h-64 w-full object-cover" />
                   <button
                     type="button"
                     className="absolute top-2 right-2 cursor-pointer bg-ink/80 p-1.5 text-white"
@@ -657,15 +680,18 @@ export default function ArticleEditor() {
                 <p className="text-sm text-muted">No image yet.</p>
               )}
               <div className="flex flex-wrap gap-2">
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
+                {(!connected || imageUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
                   <ImagePlus className="h-4 w-4" /> Upload
-                  <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+                  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={imageUploading} className="hidden" onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
                 </label>}
                 <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('image'); }}>
                   Media library
                 </Button>
               </div>
-              {connected && <p className="text-sm text-muted">New uploads are not connected yet. You can select an existing image from the library.</p>}
+              {connected && !imageUploadsEnabled() && <p className="text-sm text-muted">New uploads are not connected yet. You can select an existing image from the library.</p>}
+              {connected && imageUploadsEnabled() && <p className="text-sm text-muted">PNG, JPEG or WebP up to 6 MB. Uploads stay private until used in a published story.</p>}
+              {connected && imageUploadsEnabled() && pendingUploads.length > 0 && <div className="space-y-2 border border-line-strong p-3 text-sm"><p>Uncertain uploads: check the result before retrying.</p>{pendingUploads.map(u => <div key={u.id} className="flex items-center gap-2"><span className="break-all">{u.id}</span><button type="button" className="underline" onClick={() => void checkUpload(u.id)}>Check upload</button><button type="button" className="underline" onClick={() => { if (window.confirm('Forget this recovery ID? This does not cancel or delete an upload and may make its result harder to find.')) void acknowledgePrivateHero(u.id).then(refreshUploads).catch(() => setRecoveryMessage('Could not forget upload.')); }}>Forget</button></div>)}</div>}
+              {recoveryMessage && <p role="status" className="text-sm text-muted">{recoveryMessage}</p>}
               <Input label="Caption" value={form.image_caption} onChange={(e) => set({ image_caption: e.target.value })} />
               <Input label="Credit" value={form.image_credit} onChange={(e) => set({ image_credit: e.target.value })} />
             </div>
@@ -1231,7 +1257,7 @@ export default function ArticleEditor() {
                       }}
                     >
                       {m.kind === 'image' || m.content_type?.startsWith('image/') ? (
-                        <img src={m.url} alt={m.alt || ''} className="aspect-video w-full object-cover" />
+                        <NewsroomImage src={m.url} alt={m.alt || ''} className="aspect-video w-full object-cover" />
                       ) : m.kind === 'video' || m.content_type?.startsWith('video/') ? (
                         <video src={m.url} className="aspect-video w-full object-cover" muted />
                       ) : (

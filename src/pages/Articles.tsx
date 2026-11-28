@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PenLine, Trash2, Search } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
+import { NewsroomImage } from '../lib/newsroomImages';
 import { useAuth } from '../contexts/AuthContext';
 import { PageHeader, Card, Button, Badge, Spinner, ErrorBox, Empty, fmtDate, Toast, Select } from '../components/ui';
 import type { Article, Section, Author } from '../lib/types';
@@ -138,7 +139,7 @@ export default function Articles() {
             {items.map((a) => (
               <li key={a.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start">
                 {a.image_url && (
-                  <img src={a.image_url} alt="" className="h-20 w-28 shrink-0 object-cover" />
+                  <NewsroomImage src={a.image_url} alt="" className="h-20 w-28 shrink-0 object-cover" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
