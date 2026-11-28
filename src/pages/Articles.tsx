@@ -88,7 +88,7 @@ export default function Articles() {
       <PageHeader
         eyebrow="Desk"
         title="Articles"
-        description={connected ? 'Write, review and publish stories. Automatic scheduling and deletion are not yet available.' : 'Write, review, schedule and publish stories for the 180news front page.'}
+        description={connected ? (import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true' ? 'Write, review, schedule and publish stories. Deletion is not yet available.' : 'Write, review and publish stories. Automatic scheduling and deletion are not yet available.') : 'Write, review, schedule and publish stories for the 180news front page.'}
         actions={
           <Link to="/articles/new">
             <Button icon={<PenLine className="h-4 w-4" />}>New story</Button>

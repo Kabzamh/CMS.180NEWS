@@ -16,7 +16,7 @@ export async function newsroomReadPreview(method: string, path: string, payload?
       const patch = { ...(payload as Record<string, unknown>) };
       const revision = patch.revision;
       delete patch.revision;
-      if (patch.status === 'scheduled') return {status:503,body:{error:'Scheduled publication is not enabled. Save a draft or publish manually.'}};
+      if (patch.status === 'scheduled' && import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED !== 'true') return {status:503,body:{error:'Scheduled publication is not enabled. Save a draft or publish manually.'}};
       if (method === 'POST') delete patch.id;
       if (method === 'PUT') {
         if (!Number.isSafeInteger(patch.id) || Number(patch.id) < 1) return {status:400,body:{error:'An existing story ID is required for an update.'}};

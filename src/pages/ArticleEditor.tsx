@@ -192,7 +192,7 @@ export default function ArticleEditor() {
 
   const save = async (status: ArticleStatus) => {
     // This client guard does not replace server-side authorization.
-    if (status === 'scheduled' && connected) {
+    if (status === 'scheduled' && connected && import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED !== 'true') {
       setToast('Automatic scheduling is not enabled.');
       setTimeout(() => setToast(null), 3500);
       return;
@@ -1058,13 +1058,13 @@ export default function ArticleEditor() {
                   type="button"
                   size="sm"
                   variant={form.when === 'later' ? 'navy' : 'outline'}
-                  disabled={import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true'}
+                  disabled={import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED !== 'true'}
                   onClick={() => set({ when: 'later', publish_local: form.publish_local || toLocalInputValue(new Date(Date.now() + 3600000)) })}
                 >
                   Later
                 </Button>
               </div>
-              {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && <p className="mb-2 text-sm text-muted">Automatic scheduled publication is not enabled. Publish manually instead.</p>}
+              {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED !== 'true' && <p className="mb-2 text-sm text-muted">Automatic scheduled publication is not enabled. Publish manually instead.</p>}
               <p className="mb-2 text-xs text-muted">Time zone: {deviceTimeZone()} (your device).</p>
               {form.when === 'later' && (
                 <div>
@@ -1092,7 +1092,7 @@ export default function ArticleEditor() {
               Send for review
             </Button>
             {canPublish && (form.when === 'later' ? (
-              <Button className="w-full" variant="navy" loading={saving} disabled={import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true'} icon={<Clock className="h-4 w-4" />} onClick={() => save('scheduled')}>
+              <Button className="w-full" variant="navy" loading={saving} disabled={import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED !== 'true'} icon={<Clock className="h-4 w-4" />} onClick={() => save('scheduled')}>
                 Schedule
               </Button>
             ) : (
