@@ -1,4 +1,4 @@
-// LOCAL PROTOTYPE ONLY. Neither an authorization boundary nor a deployed CMS module.
+// CMS upload recovery bookkeeping. Authorization and upload validation are enforced by the server.
 // Persists client-known IDs before POST; does not retry uploads or delete anything.
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const USER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
