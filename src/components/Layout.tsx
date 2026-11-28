@@ -125,7 +125,8 @@ function LiveNewsPreview({ reloadKey }: { reloadKey: number }) {
 export default function Layout() {
   const { member, signOut } = useAuth();
   const connected = import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
-  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads']);
+  const schedulingEnabled = import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true';
+  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads', ...(schedulingEnabled ? ['/scheduled'] : [])]);
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(0);
@@ -364,12 +365,12 @@ export default function Layout() {
                 {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && (
                   <p role="status" className="mb-5 rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm font-bold text-amber-950">
                     {import.meta.env.VITE_NEWSROOM_ALLOW_WRITES === 'true'
-                      ? 'Supabase connected: story, homepage and advert changes affect the connected database. Scheduled publication is disabled; other CMS features may be unavailable.'
+                      ? (schedulingEnabled ? 'Supabase connected: story, homepage and advert changes affect the connected database. Scheduling controls are available; check job health separately.' : 'Supabase connected: story, homepage and advert changes affect the connected database. Scheduled publication is disabled; other CMS features may be unavailable.')
                       : 'Supabase test preview — read-only. Publishing and other changes are disabled; the live CMS and news app are unchanged.'}
                   </p>
                 )}
                 {connected && !(
-                  location.pathname === '/' || location.pathname === '/articles' || location.pathname.startsWith('/articles/') || location.pathname === '/homepage' || location.pathname === '/ads'
+                  location.pathname === '/' || location.pathname === '/articles' || location.pathname.startsWith('/articles/') || (schedulingEnabled && location.pathname === '/scheduled') || location.pathname === '/homepage' || location.pathname === '/ads'
                 ) ? (
                   <div className="rounded-xl border border-line bg-paper p-6">
                     <h1 className="text-xl font-extrabold text-ink">This feature is not connected yet</h1>
