@@ -52,7 +52,7 @@ export default function NewsroomDashboard() {
           </li>)}
         </ul>}
       </Card>
-      <p className="mt-4 text-sm text-muted">Traffic analytics and the breaking-news crawl are not yet connected. Scheduled publication remains disabled until it has been configured and tested.</p>
+      <p className="mt-4 text-sm text-muted">{import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true' ? 'Traffic analytics and the breaking-news crawl are not yet connected. Scheduling is enabled; check scheduler health separately.' : 'Traffic analytics and the breaking-news crawl are not yet connected. Scheduled publication is disabled.'}</p>
       <button className="mt-4 rounded border border-line-strong px-3 py-2 text-sm font-bold" onClick={() => articles.reload()}>Refresh</button>
     </>
   );
