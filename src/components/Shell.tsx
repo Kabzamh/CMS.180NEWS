@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlarmClock,
+  Bell,
   CalendarClock,
   ChartColumn,
   CircleUser,
@@ -13,6 +15,7 @@ import {
   LogOut,
   Mail as MailIcon,
   Megaphone,
+  Mic,
   ClipboardList,
   CalendarDays,
   ScrollText,
@@ -29,6 +32,7 @@ import {
   Tags,
   UserPen,
   Users,
+  Workflow,
   X,
   Zap,
   type LucideIcon,
@@ -72,6 +76,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/comments', label: 'Comments', icon: MessageSquare, roles: EDITORS, badge: true },
       { to: '/mail', label: 'Mail', icon: MailIcon, badge: 'mail' },
       { to: '/notes', label: 'Notepad', icon: NotebookPen },
+      { to: '/reminders', label: 'Reminders', icon: AlarmClock },
+      { to: '/notifications', label: 'Notifications', icon: Bell, badge: true },
+      { to: '/interviews', label: 'Interview Recorder', icon: Mic, desktopOnly: true },
+      { to: '/automations', label: 'Automations', icon: Workflow, roles: EDITORS, desktopOnly: true },
       { to: '/media', label: 'Media library', icon: Images },
     ],
   },

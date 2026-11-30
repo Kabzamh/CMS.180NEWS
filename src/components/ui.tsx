@@ -1,8 +1,107 @@
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { Loader2 } from 'lucide-react';
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, createContext, useContext, useState, useCallback } from 'react';
+import { Loader2, X } from 'lucide-react';
 
 export function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ');
+}
+
+/** Alias for {@link cn} — used by pages that prefer the `cx` name. */
+export const cx = cn;
+
+/** Shared input class used across forms and filters. */
+export const inputClass =
+  'h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-sm text-ink outline-none placeholder:text-off focus:border-navy focus:ring-2 focus:ring-navy/15';
+
+/* ------------------------------------------------------------------ toast */
+
+interface ToastState {
+  message: string;
+  tone: 'ok' | 'error';
+}
+const ToastContext = createContext<{ toast: (message: string, tone?: 'ok' | 'error') => void }>({ toast: () => {} });
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<ToastState | null>(null);
+  const toast = useCallback((message: string, tone: 'ok' | 'error' = 'ok') => {
+    setState({ message, tone });
+    window.setTimeout(() => setState(null), 3000);
+  }, []);
+  return (
+    <ToastContext.Provider value={{ toast }}>
+      {children}
+      {state && <Toast message={state.message} tone={state.tone} />}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  return useContext(ToastContext).toast;
+}
+
+/* ------------------------------------------------------------------ dialog */
+
+export function Dialog({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  wide,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/70 p-4" onClick={onClose}>
+      <div
+        className={cn('w-full border border-line bg-paper p-6 shadow-xl', wide && 'max-w-3xl')}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h3 className="text-lg font-extrabold text-ink">{title}</h3>
+          <button type="button" onClick={onClose} className="cursor-pointer text-off hover:text-ink" aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div>{children}</div>
+        {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- helpers */
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className="rounded-xl border border-brand/30 bg-brand-tint px-5 py-4 text-brand">
+      <p className="font-bold">{message}</p>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="mt-2 cursor-pointer text-sm font-bold underline">
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Pill({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold', className)}>{children}</span>;
+}
+
+export function SkeletonRows({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-3 p-5">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-12 animate-pulse rounded-lg bg-wash" />
+      ))}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -38,11 +137,14 @@ export function Card({ children, className }: { children: ReactNode; className?:
   );
 }
 
-export function CardHead({ title, note }: { title: string; note?: string }) {
+export function CardHead({ title, note, action }: { title: string; note?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/70 px-5 py-4">
       <h2 className="text-[15.5px] font-extrabold tracking-tight text-ink">{title}</h2>
-      {note && <p className="text-sm text-muted">{note}</p>}
+      <div className="flex items-center gap-3">
+        {note && <p className="text-sm text-muted">{note}</p>}
+        {action}
+      </div>
     </div>
   );
 }

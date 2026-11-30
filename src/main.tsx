@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import { ToastProvider } from './components/ui';
 
 const root = createRoot(document.getElementById('root')!);
 const unavailable = () => root.render(
@@ -12,5 +13,11 @@ const unavailable = () => root.render(
 if (import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW !== 'true') {
   unavailable();
 } else {
-  void import('./App').then(({default: App}) => root.render(<StrictMode><App /></StrictMode>)).catch(unavailable);
+  void import('./App').then(({default: App}) => root.render(
+    <StrictMode>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </StrictMode>
+  )).catch(unavailable);
 }

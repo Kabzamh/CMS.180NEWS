@@ -1,5 +1,16 @@
 export type Role = 'owner' | 'editor' | 'writer';
 
+/** One row of the newsroom audit log — a record of something a team member did. */
+export interface Activity {
+  id: number;
+  created_at: string;
+  actor: string;
+  summary: string;
+  action: string;
+  entity_type: string;
+  entity_id: number | null;
+}
+
 export type ArticleStatus = 'draft' | 'review' | 'scheduled' | 'published' | 'hidden';
 export type Placement = 'none' | 'main' | 'headline';
 

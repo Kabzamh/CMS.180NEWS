@@ -3,10 +3,9 @@ import { newsroomClient } from './newsroomReal';
 import type { MediaAsset } from './types';
 import { createUploadClient } from './upload-client-id.mjs';
 
-// Experimental. Both flags are needed; the live interface remains disabled by default.
-export const imageUploadsEnabled = () => import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true'
-  && import.meta.env.VITE_NEWSROOM_ALLOW_WRITES === 'true'
-  && import.meta.env.VITE_NEWSROOM_IMAGE_UPLOADS === 'true';
+// Image uploads go through the SECURITY DEFINER newsroom-image edge function,
+// which authorizes the signed-in session. No separate env flag is required.
+export const imageUploadsEnabled = () => import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
 const imageEndpoint = 'https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-image';
 const imageIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
