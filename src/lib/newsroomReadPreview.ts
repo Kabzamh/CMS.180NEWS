@@ -428,8 +428,12 @@ export async function newsroomReadPreview(
 
   // ---------------------------------------------------------------- public
   if (url.pathname === '/api/public') {
-    // The serverless /api/public function now serves every public resource.
-    const response = await fetch(path, { method, headers: { Accept: 'application/json' }, cache: 'no-store' });
+    // The Supabase newsroom-public edge function serves every public resource
+    // (reads + comment/contact/view writes). Call it directly so the CMS's
+    // own /api/public calls work without depending on a Vercel deploy.
+    const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+    const edgeUrl = `${supabaseUrl}/functions/v1/newsroom-public${url.pathname}${url.search}`;
+    const response = await fetch(edgeUrl, { method, headers: { Accept: 'application/json' }, cache: 'no-store' });
     return { status: response.status, body: await response.json() };
   }
 
@@ -445,7 +449,8 @@ export async function newsroomReadPreview(
 
 /** Team writes go through the newsroom-team edge function (auth admin ops). */
 async function teamEdge(method: string, path: string, payload?: unknown): Promise<{ status: number; body: unknown }> {
-  const url = new URL('https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-team');
+  const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+  const url = new URL(`${supabaseUrl}/functions/v1/newsroom-team`);
   const token = await newsroomClient().auth.getSession().then((s) => s.data.session?.access_token).catch(() => null);
   const response = await fetch(url, {
     method,
