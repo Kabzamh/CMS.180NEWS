@@ -11,6 +11,41 @@ export interface Activity {
   entity_id: number | null;
 }
 
+export type InterviewStatus = 'draft' | 'recorded' | 'transcribed' | 'published';
+
+export interface Interview {
+  id: number;
+  title: string;
+  guest: string;
+  summary: string;
+  body: string;
+  status: InterviewStatus;
+  audio_url: string | null;
+  author_name: string;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+}
+
+export type AutomationKind = 'schedule' | 'notify' | 'republish' | 'custom';
+
+export interface Automation {
+  id: number;
+  name: string;
+  kind: AutomationKind;
+  config: Record<string, unknown>;
+  enabled: boolean;
+  author_name: string;
+  created_at: string;
+  updated_at: string;
+  revision: number;
+}
+
+export interface SchedulerStatus {
+  enabled: boolean;
+  not_before: string | null;
+}
+
 export type ArticleStatus = 'draft' | 'review' | 'scheduled' | 'published' | 'hidden';
 export type Placement = 'none' | 'main' | 'headline';
 

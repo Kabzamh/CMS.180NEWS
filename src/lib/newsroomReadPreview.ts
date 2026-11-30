@@ -213,6 +213,76 @@ export async function newsroomReadPreview(
     }
   }
 
+  // -------------------------------------------------------------- interviews
+  if (url.pathname === '/api/interviews') {
+    if (method === 'GET') return rpc('newsroom_interviews_list', { p_q: url.searchParams.get('q') || null });
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_interview_save', {
+        p_id: null,
+        p_title: String(body.title || ''),
+        p_guest: String(body.guest || ''),
+        p_summary: String(body.summary || ''),
+        p_body: String(body.body || ''),
+        p_status: String(body.status || 'draft'),
+        p_audio_url: body.audio_url ? String(body.audio_url) : null,
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_interview_save', {
+        p_id: Number(body.id),
+        p_title: String(body.title ?? ''),
+        p_guest: String(body.guest ?? ''),
+        p_summary: String(body.summary ?? ''),
+        p_body: String(body.body ?? ''),
+        p_status: String(body.status ?? 'draft'),
+        p_audio_url: body.audio_url ? String(body.audio_url) : null,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_interview_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ---------------------------------------------------------- scheduler control
+  if (url.pathname === '/api/automations/scheduler') {
+    if (method === 'GET') return rpc('newsroom_scheduler_status');
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      if (body.enabled === true) return rpc('newsroom_set_scheduler_enabled', { p_enabled: true });
+      if (body.enabled === false) return rpc('newsroom_set_scheduler_enabled', { p_enabled: false });
+      return rpc('newsroom_run_scheduler_recorded');
+    }
+  }
+
+  // -------------------------------------------------------------- automations
+  if (url.pathname === '/api/automations') {
+    if (method === 'GET') {
+      if (url.searchParams.get('scheduler') === '1') return rpc('newsroom_scheduler_status');
+      return rpc('newsroom_automations_list');
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_automation_save', {
+        p_id: null,
+        p_name: String(body.name || ''),
+        p_kind: String(body.kind || 'schedule'),
+        p_config: (body.config as Record<string, unknown>) || {},
+        p_enabled: body.enabled !== false,
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_automation_save', {
+        p_id: Number(body.id),
+        p_name: String(body.name ?? ''),
+        p_kind: String(body.kind ?? 'schedule'),
+        p_config: (body.config as Record<string, unknown>) || {},
+        p_enabled: body.enabled !== false,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_automation_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
   // -------------------------------------------------------------------- tags
   if (url.pathname === '/api/tags') {
     if (method === 'GET') return rpc('newsroom_tags_list');
