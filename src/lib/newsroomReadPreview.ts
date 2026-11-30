@@ -431,8 +431,9 @@ export async function newsroomReadPreview(
     // The Supabase newsroom-public edge function serves every public resource
     // (reads + comment/contact/view writes). Call it directly so the CMS's
     // own /api/public calls work without depending on a Vercel deploy.
+    // The edge function takes the resource as a query param, not a path.
     const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
-    const edgeUrl = `${supabaseUrl}/functions/v1/newsroom-public${url.pathname}${url.search}`;
+    const edgeUrl = `${supabaseUrl}/functions/v1/newsroom-public${url.search}`;
     const response = await fetch(edgeUrl, { method, headers: { Accept: 'application/json' }, cache: 'no-store' });
     return { status: response.status, body: await response.json() };
   }
