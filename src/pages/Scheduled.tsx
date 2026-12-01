@@ -10,7 +10,7 @@ import type { Article } from '../lib/types';
 export default function ScheduledPage() {
   const { member } = useAuth();
   const connected = import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
-  const canManage = !connected || (import.meta.env.VITE_NEWSROOM_ALLOW_WRITES === 'true' && (member?.role === 'owner' || member?.role === 'editor'));
+   const canManage = !connected || member?.role === 'owner' || member?.role === 'editor';
   const list = useApi<{ items: Article[] }>(() => api('/api/articles?status=scheduled'), []);
   const [busy, setBusy] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
