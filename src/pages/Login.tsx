@@ -231,13 +231,11 @@ export default function Login() {
               </Button>
             </form>
 
-            {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && (
-              <p className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm font-bold text-ink">
-                {import.meta.env.VITE_NEWSROOM_ALLOW_WRITES === 'true'
-                  ? 'Supabase connected. Story, homepage and advert changes affect the connected database.'
-                  : 'Supabase connected. This interface is currently read-only.'}
-              </p>
-            )}
+           {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && (
+  <p className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm font-bold text-ink">
+    Supabase connected. Story, homepage and advert changes affect the connected database. All newsroom features are available according to your role.
+  </p>
+)}
 
             <p className="mt-6 text-center text-sm text-muted lg:hidden">
               <Link to="/site" className="font-bold text-navy hover:underline">
