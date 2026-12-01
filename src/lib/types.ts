@@ -1,5 +1,9 @@
 export type Role = 'owner' | 'editor' | 'writer';
 
+/** True when the member can edit newsroom content (owners and editors). */
+export function canEdit(member: { role?: Role } | null | undefined): boolean {
+  return member?.role === 'owner' || member?.role === 'editor';
+}
 /** One row of the newsroom audit log — a record of something a team member did. */
 export interface Activity {
   id: number;
