@@ -520,11 +520,6 @@ export default function ArticleEditor() {
       const transcriptText = clean.length
         ? clean.map((s) => `[${fmtClock(s.start)}] ${s.speaker}: ${s.text.trim()}`).join('\n')
         : 'No transcript captured — add one by hand.';
-      let thumbnail: string | null = null;
-      if (kind === 'video') {
-        thumbnail = await generateVideoThumb(file);
-      }
-
       const embed: MediaEmbed = {
         kind: 'audio',
         url: row.url,
