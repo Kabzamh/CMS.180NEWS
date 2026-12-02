@@ -109,6 +109,41 @@ export default function BreakingPage() {
         title="Breaking news"
         description="Control the crawl line, choose the main headline and manage the headline strip."
       />
+
+      {/* Crawl words control */}
+      <Card className="mb-6 p-5">
+        <CardHead title="Crawl line" note="Breaking words that scroll across the top of the news app" />
+        <div className="space-y-3">
+          <Toggle
+            label="Show the crawl"
+            description={crawlDraft.enabled ? 'The crawl line is visible on the news app.' : 'The crawl line is hidden on the news app.'}
+            checked={!!crawlDraft.enabled}
+            disabled={busy === 'crawl'}
+            onChange={(v) => saveCrawl({ enabled: v })}
+          />
+          <Input
+            label="Breaking words"
+            optional
+            maxLength={140}
+            disabled={busy === 'crawl' || !crawlDraft.enabled}
+            value={crawlDraft.message || ''}
+            onChange={(e) => setCrawlDraft({ ...crawlDraft, message: e.target.value })}
+            onBlur={() => saveCrawl({})}
+            placeholder="For example: Results expected at 18:00"
+          />
+          <Select
+            label="Speed"
+            disabled={busy === 'crawl' || !crawlDraft.enabled}
+            value={crawlDraft.speed || 'normal'}
+            onChange={(e) => saveCrawl({ speed: e.target.value })}
+          >
+            <option value="slow">Slow</option>
+            <option value="normal">Normal</option>
+            <option value="fast">Fast</option>
+          </Select>
+        </div>
+      </Card>
+
       {list.loading ? (
         <Spinner />
       ) : list.error ? (
