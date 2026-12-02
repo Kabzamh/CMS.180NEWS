@@ -2,17 +2,36 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
-import { PageHeader, Card, CardHead, Button, Badge, Spinner, ErrorBox, Toast } from '../components/ui';
+import { PageHeader, Card, CardHead, Button, Badge, Spinner, ErrorBox, Toast, Input, Toggle, Select } from '../components/ui';
 import type { Article } from '../lib/types';
+
+interface CrawlSetting {
+  enabled: boolean;
+  speed: string;
+  message: string;
+}
 
 export default function BreakingPage() {
   const list = useApi<{ items: Article[] }>(() => api('/api/articles?status=published'), []);
+  const settings = useApi<Record<string, unknown>>(() => api('/api/settings'), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [editingHeadline, setEditingHeadline] = useState<number | null>(null);
+  const [headlineDraft, setHeadlineDraft] = useState('');
+
+  // Crawl message control
+  const crawlData = (settings.data as { crawl?: CrawlSetting } | null)?.crawl || { enabled: false, speed: 'normal', message: '' };
+  const crawlRev = (settings.data as { _revisions?: Record<string, number> } | null)?._revisions?.crawl;
+  const [crawlDraft, setCrawlDraft] = useState<CrawlSetting>(crawlData);
 
   useEffect(() => {
     document.title = 'Breaking news · 180news Newsroom CMS';
   }, []);
+
+  useEffect(() => {
+    const c = (settings.data as { crawl?: CrawlSetting } | null)?.crawl;
+    if (c) setCrawlDraft(c);
+  }, [settings.data]);
 
   const setPlacement = async (a: Article, placement: string, msg: string) => {
     setBusy(`${placement}-${a.id}`);
@@ -20,6 +39,54 @@ export default function BreakingPage() {
       await api('/api/articles', { method: 'PUT', body: { id: a.id, revision: a.revision, placement } });
       setToast(msg);
       await list.reload(true);
+    } catch (e) {
+      setToast(errMsg(e));
+    } finally {
+      setBusy(null);
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  const saveHeadline = async (a: Article) => {
+    const trimmed = headlineDraft.trim();
+    if (trimmed.length < 4) {
+      setToast('Headline must be at least 4 characters.');
+      setEditingHeadline(null);
+      return;
+    }
+    setBusy(`headline-${a.id}`);
+    try {
+      await api('/api/articles', { method: 'PUT', body: { id: a.id, revision: a.revision, headline: trimmed } });
+      setToast('Headline updated and synced to the news app.');
+      setEditingHeadline(null);
+      await list.reload(true);
+    } catch (e) {
+      setToast(errMsg(e));
+    } finally {
+      setBusy(null);
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  const saveCrawl = async (patch: Partial<CrawlSetting>) => {
+    const next = { ...crawlDraft, ...patch };
+    setCrawlDraft(next);
+    setBusy('crawl');
+    try {
+      const result = (await api('/api/settings', {
+        method: 'PUT',
+        body: { key: 'crawl', value: next, revision: crawlRev },
+      })) as Record<string, unknown>;
+      if (result?.key === 'crawl') {
+        const rev = (result as Record<string, unknown>).revision as number;
+        const val = (result as Record<string, unknown>).value;
+        settings.setData((prev: Record<string, unknown> | null) => ({
+          ...(prev || {}),
+          crawl: val,
+          _revisions: { ...((prev as { _revisions?: Record<string, number> } | null)?._revisions || {}), crawl: rev },
+        }));
+      }
+      setToast('Crawl updated and synced to the news app.');
     } catch (e) {
       setToast(errMsg(e));
     } finally {
@@ -40,7 +107,7 @@ export default function BreakingPage() {
       <PageHeader
         eyebrow="Desk"
         title="Breaking news"
-        description="Choose the main headline and the stories that join the headline strip."
+        description="Control the crawl line, choose the main headline and manage the headline strip."
       />
       {list.loading ? (
         <Spinner />
@@ -54,7 +121,26 @@ export default function BreakingPage() {
               <div className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <Badge tone="brand">Main</Badge>
-                  <Link to={`/articles/${main.id}`} className="mt-1 block text-lg font-extrabold text-ink hover:text-brand">{main.headline}</Link>
+                  {editingHeadline === main.id ? (
+                    <input
+                      autoFocus
+                      value={headlineDraft}
+                      onChange={(e) => setHeadlineDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveHeadline(main);
+                        if (e.key === 'Escape') setEditingHeadline(null);
+                      }}
+                      onBlur={() => saveHeadline(main)}
+                      className="mt-1 w-full border border-navy bg-paper px-2 py-1 text-lg font-extrabold text-ink outline-none focus:ring-2 focus:ring-navy/20"
+                    />
+                  ) : (
+                    <button
+                      onClick={() => { setEditingHeadline(main.id); setHeadlineDraft(main.headline); }}
+                      className="mt-1 block w-full text-left text-lg font-extrabold text-ink hover:text-brand"
+                    >
+                      {main.headline}
+                    </button>
+                  )}
                   <p className="text-sm text-muted">By {main.author_name}</p>
                 </div>
                 <Button size="sm" variant="outline" loading={busy === `none-${main.id}`} onClick={() => setPlacement(main, 'none', 'Cleared from main headline.')}>
@@ -74,7 +160,26 @@ export default function BreakingPage() {
               <ul className="divide-y divide-line">
                 {headlines.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                    <Link to={`/articles/${a.id}`} className="flex-1 font-bold text-ink hover:text-brand">{a.headline}</Link>
+                    {editingHeadline === a.id ? (
+                      <input
+                        autoFocus
+                        value={headlineDraft}
+                        onChange={(e) => setHeadlineDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') saveHeadline(a);
+                          if (e.key === 'Escape') setEditingHeadline(null);
+                        }}
+                        onBlur={() => saveHeadline(a)}
+                        className="min-w-0 flex-1 border border-navy bg-paper px-2 py-1 font-bold text-ink outline-none focus:ring-2 focus:ring-navy/20"
+                      />
+                    ) : (
+                      <button
+                        onClick={() => { setEditingHeadline(a.id); setHeadlineDraft(a.headline); }}
+                        className="min-w-0 flex-1 text-left font-bold text-ink hover:text-brand"
+                      >
+                        {a.headline}
+                      </button>
+                    )}
                     <Button size="sm" variant="outline" loading={busy === `main-${a.id}`} onClick={() => setPlacement(a, 'main', 'Set as main headline.')}>Make main</Button>
                     <Button size="sm" variant="ghost" loading={busy === `none-${a.id}`} onClick={() => setPlacement(a, 'none', 'Removed from headline news.')}>Remove</Button>
                   </li>
@@ -88,7 +193,26 @@ export default function BreakingPage() {
             <ul className="divide-y divide-line">
               {rest.slice(0, 40).map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <Link to={`/articles/${a.id}`} className="min-w-0 flex-1 font-bold text-ink hover:text-brand">{a.headline}</Link>
+                  {editingHeadline === a.id ? (
+                    <input
+                      autoFocus
+                      value={headlineDraft}
+                      onChange={(e) => setHeadlineDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveHeadline(a);
+                        if (e.key === 'Escape') setEditingHeadline(null);
+                      }}
+                      onBlur={() => saveHeadline(a)}
+                      className="min-w-0 flex-1 border border-navy bg-paper px-2 py-1 font-bold text-ink outline-none focus:ring-2 focus:ring-navy/20"
+                    />
+                  ) : (
+                    <button
+                      onClick={() => { setEditingHeadline(a.id); setHeadlineDraft(a.headline); }}
+                      className="min-w-0 flex-1 text-left font-bold text-ink hover:text-brand"
+                    >
+                      {a.headline}
+                    </button>
+                  )}
                   <Button size="sm" variant="navy" loading={busy === `main-${a.id}`} onClick={() => setPlacement(a, 'main', 'Set as main headline.')}>Main</Button>
                   <Button size="sm" variant="outline" loading={busy === `headline-${a.id}`} onClick={() => setPlacement(a, 'headline', 'Added to headline news.')}>Headline</Button>
                 </li>
