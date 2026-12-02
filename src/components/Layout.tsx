@@ -365,10 +365,6 @@ export default function Layout() {
               <div className={cn('mx-auto w-full', location.pathname === '/mail' ? 'max-w-[1600px]' : 'max-w-4xl')}>
                 {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && (
                   <p role="status" className="mb-5 rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-sm font-bold text-emerald-950">
-                    Supabase connected: story, homepage, advert and desk changes affect the connected database. All newsroom features are available according to your role.
-                  </p>
-                )}
-                                <Outlet />
               </div>
             </main>
           </div>
