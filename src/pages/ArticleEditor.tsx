@@ -117,6 +117,7 @@ export default function ArticleEditor() {
   const [ytUrl, setYtUrl] = useState('');
   const [ytError, setYtError] = useState<string | null>(null);
   const [clipUploading, setClipUploading] = useState(false);
+  const [clipUploadFile, setClipUploadFile] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -285,6 +286,7 @@ export default function ArticleEditor() {
 
   const onClipUpload = async (file: File) => {
     setClipUploading(true);
+    setClipUploadFile(file.name);
     try {
       const row = await uploadFile(file);
       const kind: MediaEmbed['kind'] =
@@ -316,7 +318,8 @@ export default function ArticleEditor() {
       setToast(`Upload failed: ${errMsg(e)}`);
     } finally {
       setClipUploading(false);
-      setTimeout(() => setToast(null), 3000);
+      setClipUploadFile(null);
+      setTimeout(() => setToast(null), 5000);
     }
   };
 
@@ -736,14 +739,21 @@ export default function ArticleEditor() {
                       const f = e.dataTransfer.files?.[0];
                       if (f) void onClipUpload(f);
                     }}
-                    className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong bg-wash px-4 py-6 text-center transition-colors hover:border-navy hover:bg-navy-tint/20"
+                    className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong bg-wash px-4 py-8 text-center transition-colors hover:border-navy hover:bg-navy-tint/20"
                     onClick={() => document.getElementById('clip-file-input')?.click()}
                   >
-                    <Film className="mb-2 h-5 w-5 text-muted" />
-                    <p className="text-sm font-bold text-ink">
-                      {clipUploading ? 'Uploading…' : 'Drag a video or audio file here'}
-                    </p>
-                    <p className="mt-1 text-xs text-muted">or click to choose from your device · MP4, WebM, MOV, MP3, WAV up to 50 MB</p>
+                    <Film className="mb-2 h-7 w-7 text-muted" />
+                    {clipUploading ? (
+                      <>
+                        <p className="text-sm font-bold text-navy">Uploading…</p>
+                        <p className="mt-1 truncate max-w-full text-xs text-muted">{clipUploadFile}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm font-bold text-ink">Drag a video or audio file here</p>
+                        <p className="mt-1 text-xs text-muted">or click to choose from your device · MP4, WebM, MOV, MP3, WAV up to 50 MB</p>
+                      </>
+                    )}
                     <input
                       id="clip-file-input"
                       type="file"
@@ -803,15 +813,31 @@ export default function ArticleEditor() {
                     From media library
                   </Button>
                 </div>
-                {clipUploading && <p className="text-sm font-bold text-navy">Uploading your file — please wait…</p>}
+                {clipUploading && clipUploadFile && (
+                  <div className="flex items-center gap-2 rounded-lg border border-navy/30 bg-navy-tint/20 px-3 py-2 text-sm font-bold text-navy">
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-navy border-t-transparent" />
+                    Uploading <span className="truncate">{clipUploadFile}</span> — please wait…
+                  </div>
+                )}
               </div>
 
               {form.media.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-line bg-wash px-4 py-6 text-center text-sm text-muted">
-                  No clips on this story yet. Upload a video or audio clip, record from your camera or microphone, or add a YouTube link above. Readers will see them under the hero image.
-                </p>
+                <div className="rounded-lg border border-dashed border-line bg-wash px-4 py-8 text-center">
+                  <Film className="mx-auto mb-2 h-6 w-6 text-muted" />
+                  <p className="text-sm font-bold text-ink">No clips on this story yet</p>
+                  <p className="mt-1 text-sm text-muted">Upload a video or audio clip, record from your camera or microphone, or add a YouTube link above. Readers will see them under the hero image.</p>
+                </div>
               ) : (
-                <ul className="space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between rounded-lg bg-navy-tint/15 px-3 py-2">
+                    <p className="text-sm font-bold text-ink">
+                      {form.media.length} {form.media.length === 1 ? 'clip' : 'clips'} on this story
+                    </p>
+                    <span className="text-xs text-muted">
+                      {form.media.filter((m) => m.kind === 'video').length} video · {form.media.filter((m) => m.kind === 'audio').length} audio · {form.media.filter((m) => m.kind === 'youtube').length} YouTube
+                    </span>
+                  </div>
+                  <ul className="space-y-4">
                   {form.media.map((m, i) => (
                     <li key={`${m.kind}-${m.url}-${i}`} className="border border-line bg-wash p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -868,6 +894,7 @@ export default function ArticleEditor() {
                     </li>
                   ))}
                 </ul>
+                </div>
               )}
             </div>
           </Card>
