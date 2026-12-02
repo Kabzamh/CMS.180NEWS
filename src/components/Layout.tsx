@@ -363,8 +363,7 @@ export default function Layout() {
 
             <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5 lg:px-6">
               <div className={cn('mx-auto w-full', location.pathname === '/mail' ? 'max-w-[1600px]' : 'max-w-4xl')}>
-                {import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true' && (
-                  <p role="status" className="mb-5 rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-sm font-bold text-emerald-950">
+                <Outlet />
               </div>
             </main>
           </div>
