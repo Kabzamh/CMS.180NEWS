@@ -319,7 +319,7 @@ export async function newsroomReadPreview(
   }
 
   // -------------------------------------------------------------- articles
-  if (url.pathname === '/api/articles') {
+  if (url.pathname === '/api/articles' && method === 'GET') {
     const id = url.searchParams.get('id');
     if (id !== null && (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id)))) return { status: 400, body: { error: 'Invalid story ID.' } };
     const result = await rpc('newsroom_articles_read', { p_id: id === null ? null : Number(id) });
