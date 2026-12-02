@@ -112,7 +112,7 @@ export default function Articles() {
       <PageHeader
         eyebrow="Desk"
         title="Articles"
-        description={connected ? (import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true' ? 'Write, review, schedule and publish stories. Deletion is not yet available.' : 'Write, review and publish stories. Automatic scheduling and deletion are not yet available.') : 'Write, review, schedule and publish stories for the 180news front page.'}
+        description={connected ? (import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true' ? 'Write, review, schedule and publish stories. Drafts and review stories can be deleted.' : 'Write, review and publish stories. Drafts and review stories can be deleted.') : 'Write, review, schedule and publish stories for the 180news front page.'}
         actions={
           <Link to="/articles/new">
             <Button icon={<PenLine className="h-4 w-4" />}>New story</Button>
@@ -214,9 +214,11 @@ export default function Articles() {
                       Hide
                     </Button>
                   )}
-                  {!connected && <Button size="sm" variant="danger" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDelId(a.id)}>
-                    Delete
-                  </Button>}
+                  {canPublish && (a.status === 'draft' || a.status === 'review') && (
+                    <Button size="sm" variant="danger" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDelId(a.id)}>
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
