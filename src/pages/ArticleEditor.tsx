@@ -675,9 +675,67 @@ export default function ArticleEditor() {
           <Card>
             <CardHead title="Picture" note="Hero image for the story" />
             <div className="space-y-3 p-5">
-              {form.image_url ? (
+              {/* Drag-and-drop zone for images */}
+              {(!connected || imageUploadsEnabled()) && (
+                <div
+                  onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-navy', 'bg-navy-tint/30'); }}
+                  onDragLeave={(e) => { e.currentTarget.classList.remove('border-navy', 'bg-navy-tint/30'); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.classList.remove('border-navy', 'bg-navy-tint/30');
+                    const f = e.dataTransfer.files?.[0];
+                    if (f && (f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name))) void onUpload(f);
+                  }}
+                  className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong bg-wash px-4 py-8 text-center transition-colors hover:border-navy hover:bg-navy-tint/20"
+                >
+                  {form.image_url ? (
+                    <div className="flex w-full flex-col items-center gap-2">
+                      <NewsroomImage src={form.image_url} alt="" className="max-h-72 w-full object-cover" />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded border border-line-strong bg-paper px-3 text-sm font-bold hover:bg-wash"
+                          onClick={() => document.getElementById('image-file-input')?.click()}
+                        >
+                          <ImagePlus className="h-4 w-4" /> Replace image
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded border border-line-strong bg-paper px-3 text-sm font-bold text-brand hover:bg-wash"
+                          onClick={() => set({ image_url: null })}
+                        >
+                          <X className="h-4 w-4" /> Remove
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <ImagePlus className="mb-2 h-7 w-7 text-muted" />
+                      {imageUploading ? (
+                        <p className="text-sm font-bold text-navy">Uploading image…</p>
+                      ) : (
+                        <>
+                          <p className="text-sm font-bold text-ink">Drag an image here</p>
+                          <p className="mt-1 text-xs text-muted">or click to upload · PNG, JPEG or WebP up to 6 MB</p>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <input
+                    id="image-file-input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    disabled={imageUploading}
+                    onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])}
+                  />
+                </div>
+              )}
+
+              {/* Show preview when connected but uploads disabled */}
+              {connected && !imageUploadsEnabled() && form.image_url && (
                 <div className="relative">
-                  <NewsroomImage src={form.image_url} alt="" className="max-h-64 w-full object-cover" />
+                  <NewsroomImage src={form.image_url} alt="" className="max-h-72 w-full object-cover" />
                   <button
                     type="button"
                     className="absolute top-2 right-2 cursor-pointer bg-ink/80 p-1.5 text-white"
@@ -687,18 +745,28 @@ export default function ArticleEditor() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-              ) : (
-                <p className="text-sm text-muted">No image yet.</p>
               )}
-              <div className="flex flex-wrap gap-2">
-                {(!connected || imageUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
-                  <ImagePlus className="h-4 w-4" /> Upload
-                  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={imageUploading} className="hidden" onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
-                </label>}
-                <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('image'); }}>
-                  Media library
-                </Button>
-              </div>
+
+              {/* Upload progress bar */}
+              {imageUploading && (
+                <div className="flex items-center gap-2 rounded-lg border border-navy/30 bg-navy-tint/20 px-3 py-2 text-sm font-bold text-navy">
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-navy border-t-transparent" />
+                  Uploading image — please wait…
+                </div>
+              )}
+
+              {/* Fallback buttons */}
+              {(!connected || imageUploadsEnabled()) && (
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
+                    <ImagePlus className="h-4 w-4" /> Upload
+                    <input type="file" accept="image/png,image/jpeg,image/webp" disabled={imageUploading} className="hidden" onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
+                  </label>
+                  <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('image'); }}>
+                    Media library
+                  </Button>
+                </div>
+              )}
               {connected && !imageUploadsEnabled() && <p className="text-sm text-muted">New uploads are not connected yet. You can select an existing image from the library.</p>}
               {connected && imageUploadsEnabled() && <p className="text-sm text-muted">PNG, JPEG or WebP up to 6 MB. Uploads stay private until used in a published story.</p>}
               {connected && imageUploadsEnabled() && pendingUploads.length > 0 && <div className="space-y-2 border border-line-strong p-3 text-sm"><p>Uncertain uploads: check the result before retrying.</p>{pendingUploads.map(u => <div key={u.id} className="flex items-center gap-2"><span className="break-all">{u.id}</span><button type="button" className="underline" onClick={() => void checkUpload(u.id)}>Check upload</button><button type="button" className="underline" onClick={() => { if (window.confirm('Forget this recovery ID? This does not cancel or delete an upload and may make its result harder to find.')) void acknowledgePrivateHero(u.id).then(refreshUploads).catch(() => setRecoveryMessage('Could not forget upload.')); }}>Forget</button></div>)}</div>}
