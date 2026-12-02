@@ -99,6 +99,7 @@ function VideoThumbnail({ item, className = '' }: { item: MediaEmbed; className?
             <span className="text-sm font-bold text-white/60">Video</span>
           </div>
         )}
+        {/* Dark overlay + play button */}
         <div className="absolute inset-0 bg-black/30 transition-colors group-hover:bg-black/45" />
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-ink shadow-lg transition-transform group-hover:scale-110">

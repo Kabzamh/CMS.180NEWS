@@ -291,9 +291,21 @@ export default function ArticleEditor() {
       const row = await uploadFile(file);
       const kind: MediaEmbed['kind'] =
         row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
+
+      // Generate a thumbnail frame for video uploads
       let thumbnail: string | null = null;
       if (kind === 'video') {
-        thumbnail = await generateVideoThumb(file);
+        const thumbBlob = await generateVideoThumb(file);
+        if (thumbBlob) {
+          // Upload the thumbnail as a real image file to storage
+          const thumbFile = new File([thumbBlob], `${row.file_name}.jpg`, { type: 'image/jpeg' });
+          try {
+            const thumbAsset = await uploadMedia(thumbFile);
+            thumbnail = thumbAsset.url;
+          } catch {
+            thumbnail = null;
+          }
+        }
       }
 
       const embed: MediaEmbed = {
