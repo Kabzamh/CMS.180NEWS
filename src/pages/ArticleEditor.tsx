@@ -118,6 +118,10 @@ export default function ArticleEditor() {
   const [ytError, setYtError] = useState<string | null>(null);
   const [clipUploading, setClipUploading] = useState(false);
   const [clipUploadFile, setClipUploadFile] = useState<string | null>(null);
+  const [mediaView, setMediaView] = useState<'list' | 'grid'>('list');
+  const [mediaSearch, setMediaSearch] = useState('');
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [insertingImage, setInsertingImage] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -284,54 +288,84 @@ export default function ArticleEditor() {
     }
   };
 
-  const onClipUpload = async (file: File) => {
-    setClipUploading(true);
-    setClipUploadFile(file.name);
-    try {
-      const row = await uploadFile(file);
-      const kind: MediaEmbed['kind'] =
-        row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
-
-      // Generate a thumbnail frame for video uploads
-      let thumbnail: string | null = null;
-      if (kind === 'video') {
-        const thumbBlob = await generateVideoThumb(file);
-        if (thumbBlob) {
-          // Upload the thumbnail as a real image file to storage
-          const thumbFile = new File([thumbBlob], `${row.file_name}.jpg`, { type: 'image/jpeg' });
-          try {
-            const thumbAsset = await uploadMedia(thumbFile);
-            thumbnail = thumbAsset.url;
-          } catch {
-            thumbnail = null;
-          }
+  const uploadSingleClip = async (file: File): Promise<MediaEmbed> => {
+    const row = await uploadFile(file);
+    const kind: MediaEmbed['kind'] =
+      row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
+    let thumbnail: string | null = null;
+    if (kind === 'video') {
+      const thumbBlob = await generateVideoThumb(file);
+      if (thumbBlob) {
+        const thumbFile = new File([thumbBlob], `${row.file_name}.jpg`, { type: 'image/jpeg' });
+        try {
+          const thumbAsset = await uploadMedia(thumbFile);
+          thumbnail = thumbAsset.url;
+        } catch {
+          thumbnail = null;
         }
       }
+    }
+    return {
+      kind, url: row.url, youtube_id: null, title: row.file_name || '', caption: '', credit: '',
+      slot: 'top', width: row.width, height: row.height, content_type: row.content_type,
+      size: row.size, file_name: row.file_name, thumbnail,
+    };
+  };
 
-      const embed: MediaEmbed = {
-        kind,
-        url: row.url,
-        youtube_id: null,
-        title: row.file_name || '',
-        caption: '',
-        credit: '',
-        slot: 'top',
-        width: row.width,
-        height: row.height,
-        content_type: row.content_type,
-        size: row.size,
-        file_name: row.file_name,
-        thumbnail,
-      };
-      set({ media: [...form.media, embed] });
-      media.reload(true);
-      setToast(`${kind === 'audio' ? 'Audio' : 'Video'} "${row.file_name}" uploaded and attached.`);
-    } catch (e) {
-      setToast(`Upload failed: ${errMsg(e)}`);
+  const onClipUpload = async (files: FileList | File[]) => {
+    const fileArr = Array.from(files);
+    if (fileArr.length === 0) return;
+    setClipUploading(true);
+    setClipUploadFile(fileArr.length > 1 ? `${fileArr.length} files` : fileArr[0].name);
+    let added = 0;
+    try {
+      const embeds: MediaEmbed[] = [];
+      for (const file of fileArr) {
+        try {
+          embeds.push(await uploadSingleClip(file));
+          added++;
+        } catch (e) {
+          setToast(`Upload failed for ${file.name}: ${errMsg(e)}`);
+        }
+      }
+      if (embeds.length > 0) {
+        set({ media: [...form.media, ...embeds] });
+        media.reload(true);
+      }
+      if (added > 0) setToast(`${added} ${added === 1 ? 'file uploaded' : 'files uploaded'} and attached.`);
     } finally {
       setClipUploading(false);
       setClipUploadFile(null);
       setTimeout(() => setToast(null), 5000);
+    }
+  };
+
+  const insertImageToBody = async (file: File) => {
+    setInsertingImage(true);
+    try {
+      const row = connected ? await uploadPrivateHero(file) : await uploadFile(file);
+      const editorEl = document.querySelector('[contenteditable="true"][data-placeholder*="Write the full story"]') as HTMLElement;
+      if (editorEl) {
+        editorEl.focus();
+        const img = document.createElement('img');
+        img.src = row.url; img.alt = file.name;
+        img.style.maxWidth = '100%'; img.style.height = 'auto';
+        img.style.borderRadius = '0.5rem'; img.style.display = 'block'; img.style.margin = '1rem 0';
+        editorEl.appendChild(img);
+        const range = document.createRange();
+        range.setStartAfter(img); range.collapse(true);
+        const sel = window.getSelection();
+        sel?.removeAllRanges(); sel?.addRange(range);
+        set({ body: editorEl.innerHTML });
+      }
+      media.reload(true);
+      setToast('Image inserted into story.');
+      setTimeout(() => setToast(null), 3000);
+    } catch (e) {
+      setToast(`Could not insert image: ${errMsg(e)}`);
+      setTimeout(() => setToast(null), 3000);
+    } finally {
+      setInsertingImage(false);
     }
   };
 
@@ -662,13 +696,27 @@ export default function ArticleEditor() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <Card className="p-5 space-y-4">
-            <Input
-              label="Headline"
-              value={form.headline}
-              onChange={(e) => set({ headline: e.target.value })}
-              error={fields.headline}
-              maxLength={200}
-            />
+            <div className="space-y-4">
+              <div>
+                <Input
+                  label="Headline"
+                  value={form.headline}
+                  onChange={(e) => set({ headline: e.target.value })}
+                  error={fields.headline}
+                  maxLength={200}
+                />
+                <div className="mt-1 text-right text-xs text-muted">{form.headline.length}/200</div>
+              </div>
+              <div>
+                <TextArea
+                  label="Summary"
+                  rows={3}
+                  value={form.summary}
+                  onChange={(e) => set({ summary: e.target.value })}
+                />
+                <div className="mt-1 text-right text-xs text-muted">{form.summary.length} characters</div>
+              </div>
+            </div>
             <TextArea
               label="Summary"
               rows={3}
@@ -680,7 +728,8 @@ export default function ArticleEditor() {
               label="Body"
               value={form.body}
               onChange={(html) => set({ body: html })}
-              hint="Select text, then use Bold or Highlight in the toolbar."
+              hint="Select text, then use Bold or Highlight in the toolbar. Drag or paste images to insert them inline."
+              onInsertImage={connected ? insertImageToBody : undefined}
             />
           </Card>
 
@@ -816,8 +865,8 @@ export default function ArticleEditor() {
                     onDrop={(e) => {
                       e.preventDefault();
                       e.currentTarget.classList.remove('border-navy', 'bg-navy-tint/30');
-                      const f = e.dataTransfer.files?.[0];
-                      if (f) void onClipUpload(f);
+                      const files = e.dataTransfer.files;
+                      if (files && files.length > 0) void onClipUpload(files);
                     }}
                     className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong bg-wash px-4 py-8 text-center transition-colors hover:border-navy hover:bg-navy-tint/20"
                     onClick={() => document.getElementById('clip-file-input')?.click()}
@@ -837,10 +886,11 @@ export default function ArticleEditor() {
                     <input
                       id="clip-file-input"
                       type="file"
+                      multiple
                       accept="video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/ogg"
                       className="hidden"
                       disabled={clipUploading}
-                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                      onChange={(e) => e.target.files && onClipUpload(e.target.files)}
                     />
                   </div>
                 )}
@@ -853,7 +903,7 @@ export default function ArticleEditor() {
                       accept="video/mp4,video/webm,video/quicktime"
                       className="hidden"
                       disabled={clipUploading}
-                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                      onChange={(e) => e.target.files && onClipUpload(e.target.files)}
                     />
                   </label>}
                   {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record a video with your camera">
@@ -864,7 +914,7 @@ export default function ArticleEditor() {
                       capture="environment"
                       className="hidden"
                       disabled={clipUploading}
-                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                      onChange={(e) => e.target.files && onClipUpload(e.target.files)}
                     />
                   </label>}
                   {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record audio with your microphone">
@@ -876,7 +926,7 @@ export default function ArticleEditor() {
                       capture="microphone"
                       className="hidden"
                       disabled={clipUploading}
-                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                      onChange={(e) => e.target.files && onClipUpload(e.target.files)}
                     />
                   </label>}
                   {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick an audio file from your device">
@@ -886,7 +936,7 @@ export default function ArticleEditor() {
                       accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
                       className="hidden"
                       disabled={clipUploading}
-                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                      onChange={(e) => e.target.files && onClipUpload(e.target.files)}
                     />
                   </label>}
                   <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('clip'); }}>
@@ -916,10 +966,73 @@ export default function ArticleEditor() {
                     <span className="text-xs text-muted">
                       {form.media.filter((m) => m.kind === 'video').length} video · {form.media.filter((m) => m.kind === 'audio').length} audio · {form.media.filter((m) => m.kind === 'youtube').length} YouTube
                     </span>
+                    {form.media.length > 1 && (
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setMediaView('list')}
+                          className={`cursor-pointer rounded px-2 py-0.5 text-xs font-bold ${mediaView === 'list' ? 'bg-navy text-white' : 'bg-wash text-muted hover:bg-navy-tint'}`}
+                        >
+                          List
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMediaView('grid')}
+                          className={`cursor-pointer rounded px-2 py-0.5 text-xs font-bold ${mediaView === 'grid' ? 'bg-navy text-white' : 'bg-wash text-muted hover:bg-navy-tint'}`}
+                        >
+                          Grid
+                        </button>
+                      </div>
+                    )}
                   </div>
+                  {mediaView === 'grid' ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {form.media.map((m, i) => (
+                        <div
+                          key={`${m.kind}-${m.url}-${i}`}
+                          draggable
+                          onDragStart={() => setDragIndex(i)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragIndex === null || dragIndex === i) return;
+                            const next = [...form.media];
+                            const [moved] = next.splice(dragIndex, 1);
+                            next.splice(i, 0, moved);
+                            set({ media: next });
+                            setDragIndex(null);
+                          }}
+                          className={`border bg-wash p-2 ${dragIndex === i ? 'opacity-50' : ''} ${dragIndex !== null && dragIndex !== i ? 'border-navy' : 'border-line'} cursor-move`}
+                        >
+                          <MediaPlayer item={m} compact />
+                          <div className="mt-1.5 flex items-center justify-between gap-1">
+                            <span className="truncate text-xs font-bold">{m.title || m.file_name || m.kind}</span>
+                            <button type="button" className="cursor-pointer text-off hover:text-brand" onClick={() => removeMedia(i)} aria-label="Remove">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
                   <ul className="space-y-4">
                   {form.media.map((m, i) => (
-                    <li key={`${m.kind}-${m.url}-${i}`} className="border border-line bg-wash p-3">
+                    <li
+                      key={`${m.kind}-${m.url}-${i}`}
+                      draggable
+                      onDragStart={() => setDragIndex(i)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragIndex === null || dragIndex === i) return;
+                        const next = [...form.media];
+                        const [moved] = next.splice(dragIndex, 1);
+                        next.splice(i, 0, moved);
+                        set({ media: next });
+                        setDragIndex(null);
+                      }}
+                      className={`border bg-wash p-3 ${dragIndex === i ? 'opacity-50' : ''} ${dragIndex !== null && dragIndex !== i ? 'border-navy' : 'border-line'} ${form.media.length > 1 ? 'cursor-move' : ''}`}
+                    >
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge tone={m.kind === 'youtube' ? 'brand' : m.kind === 'audio' ? 'navy' : 'ink'}>
@@ -974,6 +1087,7 @@ export default function ArticleEditor() {
                     </li>
                   ))}
                 </ul>
+              )}
                 </div>
               )}
             </div>
@@ -1392,6 +1506,14 @@ export default function ArticleEditor() {
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <div className="border-b border-line px-4 py-3">
+              <input
+                value={mediaSearch}
+                onChange={(e) => setMediaSearch(e.target.value)}
+                placeholder={picker === 'clip' ? 'Search clips by name…' : 'Search images by name…'}
+                className="h-10 w-full border border-line-strong bg-wash px-3 outline-none focus:border-navy focus:ring-2 focus:ring-navy/20"
+              />
+            </div>
             <div className="overflow-y-auto p-4">
               {media.loading ? (
                 <Spinner />
@@ -1403,6 +1525,11 @@ export default function ArticleEditor() {
                         ? m.kind === 'video' || m.kind === 'audio' || m.content_type?.startsWith('video/') || m.content_type?.startsWith('audio/')
                         : m.kind === 'image' || m.content_type?.startsWith('image/')
                     )
+                    .filter((m) => {
+                      if (!mediaSearch.trim()) return true;
+                      const q = mediaSearch.toLowerCase();
+                      return (m.file_name || '').toLowerCase().includes(q) || (m.alt || '').toLowerCase().includes(q);
+                    })
                     .map((m) => (
                     <button
                       key={m.id}
