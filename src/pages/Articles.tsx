@@ -21,6 +21,8 @@ export default function Articles() {
   const [busy, setBusy] = useState<number | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone?: 'ok' | 'error' } | null>(null);
   const [delId, setDelId] = useState<number | null>(null);
+  const [editingHeadline, setEditingHeadline] = useState<number | null>(null);
+  const [headlineDraft, setHeadlineDraft] = useState('');
 
   const qs = useMemo(() => {
     const p = new URLSearchParams();
@@ -56,6 +58,27 @@ export default function Articles() {
     try {
       await api('/api/articles', { method: 'PUT', body: { id: a.id, revision: a.revision, status: st, ...(st === 'published' && a.status !== 'published' ? { publish_at: new Date().toISOString() } : {}) } });
       setToast({ msg: st === 'published' ? 'Published. It is live on the site feed.' : 'Hidden from the site.' });
+      await list.reload(true);
+    } catch (e) {
+      setToast({ msg: errMsg(e), tone: 'error' });
+    } finally {
+      setBusy(null);
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  const saveHeadline = async (a: Article) => {
+    const trimmed = headlineDraft.trim();
+    if (trimmed.length < 4) {
+      setToast({ msg: 'Headline must be at least 4 characters.', tone: 'error' });
+      setEditingHeadline(null);
+      return;
+    }
+    setBusy(a.id);
+    try {
+      await api('/api/articles', { method: 'PUT', body: { id: a.id, revision: a.revision, headline: trimmed } });
+      setToast({ msg: 'Headline updated and synced to the news app.' });
+      setEditingHeadline(null);
       await list.reload(true);
     } catch (e) {
       setToast({ msg: errMsg(e), tone: 'error' });
@@ -152,9 +175,26 @@ export default function Articles() {
                       </span>
                     )}
                   </div>
-                  <Link to={`/articles/${a.id}`} className="text-[16px] leading-snug font-bold text-ink hover:text-brand">
-                    {a.headline}
-                  </Link>
+                  {editingHeadline === a.id ? (
+                    <input
+                      autoFocus
+                      value={headlineDraft}
+                      onChange={(e) => setHeadlineDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveHeadline(a);
+                        if (e.key === 'Escape') setEditingHeadline(null);
+                      }}
+                      onBlur={() => saveHeadline(a)}
+                      className="w-full border border-navy bg-paper px-2 py-1 text-[16px] leading-snug font-bold text-ink outline-none focus:ring-2 focus:ring-navy/20"
+                    />
+                  ) : (
+                    <button
+                      onClick={() => { setEditingHeadline(a.id); setHeadlineDraft(a.headline); }}
+                      className="block w-full text-left text-[16px] leading-snug font-bold text-ink hover:text-brand"
+                    >
+                      {a.headline}
+                    </button>
+                  )}
                   <p className="mt-1 text-sm text-muted">
                     By {a.author_name} · updated {fmtDate(a.updated_at)}
                     {a.status === 'published' && a.publish_at ? ` · published ${fmtDate(a.publish_at)}` : ''}
