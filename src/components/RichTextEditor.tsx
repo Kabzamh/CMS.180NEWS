@@ -48,8 +48,125 @@ export function RichTextEditor({
 
   const updateWordCount = () => {
     if (!ref.current) return;
-    const text 
-cat >> src/components/RichTextEditor.tsx << 'TSEOF'
+    const text = ref.current.textContent || '';
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
+    setWordCount(words);
+    setReadingTime(Math.max(1, Math.ceil(words / 200)));
+  };
+
+  const emit = (html: string) => {
+    lastValue.current = html;
+    onChange(html);
+  };
+
+  const recordHistory = (html: string) => {
+    const atEnd = historyIndexRef.current === historyRef.current.length - 1;
+    if (atEnd && historyRef.current[historyIndexRef.current] === html) return;
+    historyRef.current = historyRef.current.slice(0, historyIndexRef.current + 1);
+    historyRef.current.push(html);
+    historyIndexRef.current = historyRef.current.length - 1;
+  };
+
+  const commit = () => {
+    if (!ref.current) return;
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    const html = ref.current.innerHTML;
+    emit(html);
+    recordHistory(html);
+    updateWordCount();
+  };
+
+  const commitDebounced = () => {
+    if (!ref.current) return;
+    const html = ref.current.innerHTML;
+    emit(html);
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      recordHistory(html);
+      updateWordCount();
+    }, 500);
+  };
+
+  const applyHistory = (index: number) => {
+    const html = historyRef.current[index];
+    if (html === undefined || !ref.current) return;
+    historyIndexRef.current = index;
+    ref.current.innerHTML = html;
+    emit(html);
+    updateWordCount();
+  };
+
+  const undo = () => {
+    if (historyIndexRef.current <= 0) return;
+    applyHistory(historyIndexRef.current - 1);
+  };
+
+  const redo = () => {
+    if (historyIndexRef.current >= historyRef.current.length - 1) return;
+    applyHistory(historyIndexRef.current + 1);
+  };
+
+  const exec = (command: string, arg?: string) => {
+    ref.current?.focus();
+    document.execCommand(command, false, arg);
+    commit();
+  };
+
+  const unwrapElement = (el: HTMLElement) => {
+    const parent = el.parentNode;
+    if (!parent) return;
+    while (el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  };
+
+  const toggleHighlight = () => {
+    const editor = ref.current;
+    const sel = window.getSelection();
+    if (!editor || !sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+    const range = sel.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    const marks = Array.from(editor.querySelectorAll('mark'));
+    const intersecting = marks.filter((m) => range.intersectsNode(m));
+    if (intersecting.length > 0) {
+      intersecting.forEach(unwrapElement);
+    } else {
+      const mark = document.createElement('mark');
+      mark.style.backgroundColor = HIGHLIGHT_COLOR;
+      const contents = range.extractContents();
+      mark.appendChild(contents);
+      range.insertNode(mark);
+      const after = document.createRange();
+      after.selectNodeContents(mark);
+      sel.removeAllRanges();
+      sel.addRange(after);
+    }
+    editor.normalize();
+    commit();
+  };
+
+  const clearFormatting = () => {
+    const editor = ref.current;
+    const sel = window.getSelection();
+    editor?.focus();
+    document.execCommand('removeFormat', false);
+    if (editor && sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      Array.from(editor.querySelectorAll('mark'))
+        .filter((m) => range.intersectsNode(m))
+        .forEach(unwrapElement);
+      editor.normalize();
+    }
+    commit();
+  };
+
+  const addLink = () => {
+    const url = window.prompt('Link URL');
+    if (!url) return;
+    exec('createLink', url);
+  };
 
   const insertImageAtCursor = (url: string, alt = '') => {
     const editor = ref.current;
