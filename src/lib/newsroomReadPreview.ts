@@ -393,15 +393,16 @@ export async function newsroomReadPreview(
     if (method === 'GET') return rpc('newsroom_collection_read', { p_collection: 'media' });
     if (method === 'POST') {
       const body = (payload || {}) as Record<string, unknown>;
+      // Map camelCase fields from the client to the snake_case RPC expected fields.
       return rpc('newsroom_media_save', {
         p_id: null,
         p_patch: {
-          url: body.url || '',
-          file_name: body.file_name || '',
-          content_type: body.content_type || '',
-          alt: body.alt || '',
-          kind: body.kind || 'image',
-          size: body.size ?? null,
+          url: (body.url as string) || '',
+          file_name: (body.fileName as string) || (body.file_name as string) || '',
+          content_type: (body.contentType as string) || (body.content_type as string) || '',
+          alt: (body.alt as string) || '',
+          kind: (body.kind as string) || 'image',
+          size: (body.size as number) ?? null,
         },
       });
     }

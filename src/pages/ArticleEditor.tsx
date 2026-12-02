@@ -12,6 +12,7 @@ import {
 } from '../components/ui';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
+import { uploadMedia } from '../lib/newsroomMedia';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
 import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
@@ -237,16 +238,9 @@ export default function ArticleEditor() {
   };
 
   const uploadFile = async (file: File) => {
-    const base64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    return api<MediaAsset>('/api/media', {
-      method: 'POST',
-      body: { fileName: file.name, fileBase64: base64, contentType: file.type },
-    });
+    // Video and audio files go through the newsroom-media edge function,
+    // which stores the file in Supabase Storage and registers it in newsroom_media.
+    return uploadMedia(file);
   };
 
   const refreshUploads = async () => {
