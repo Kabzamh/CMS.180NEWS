@@ -35,18 +35,20 @@ export async function uploadMedia(file: File): Promise<MediaAsset> {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `Upload failed (${res.status})`);
   }
-  const data = await res.json();
+  const result = await res.json();
+  // The edge function returns the RPC response: { id, data: {url, file_name, ...}, revision }
+  const row = (result.data || result) as Record<string, unknown>;
   return {
-    id: data.id,
-    url: data.url,
-    file_name: data.file_name,
-    content_type: data.content_type,
-    alt: data.alt || '',
-    width: data.width ?? null,
-    height: data.height ?? null,
-    size: data.size ?? null,
-    path: data.path || '',
-    kind: data.kind || 'video',
+    id: result.id ?? (row.id as number) ?? 0,
+    url: String(row.url || ''),
+    file_name: String(row.file_name || ''),
+    content_type: String(row.content_type || ''),
+    alt: String(row.alt || ''),
+    width: (row.width as number) ?? null,
+    height: (row.height as number) ?? null,
+    size: (row.size as number) ?? null,
+    path: String(row.path || ''),
+    kind: String(row.kind || 'video'),
     created_at: new Date().toISOString(),
   };
 }

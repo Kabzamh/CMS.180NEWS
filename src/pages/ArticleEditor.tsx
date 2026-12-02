@@ -12,7 +12,7 @@ import {
 } from '../components/ui';
 import { RichTextEditor } from '../components/RichTextEditor';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
-import { uploadMedia } from '../lib/newsroomMedia';
+import { uploadMedia, mediaUploadsEnabled } from '../lib/newsroomMedia';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
 import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
@@ -23,6 +23,13 @@ function fmtClock(sec: number) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function fmtSize(bytes: number | null | undefined): string {
+  if (bytes == null || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 interface FormState {
@@ -297,9 +304,9 @@ export default function ArticleEditor() {
       };
       set({ media: [...form.media, embed] });
       media.reload(true);
-      setToast(kind === 'audio' ? 'Audio attached to the story.' : 'Video attached to the story.');
+      setToast(`${kind === 'audio' ? 'Audio' : 'Video'} "${row.file_name}" uploaded and attached.`);
     } catch (e) {
-      setToast(errMsg(e));
+      setToast(`Upload failed: ${errMsg(e)}`);
     } finally {
       setClipUploading(false);
       setTimeout(() => setToast(null), 3000);
@@ -710,65 +717,108 @@ export default function ArticleEditor() {
                 {ytError && <p className="mt-1 text-sm font-bold text-brand">{ytError}</p>}
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick a video from your device">
-                  <Film className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Video from library'}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    className="hidden"
-                    disabled={clipUploading}
-                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
-                  />
-                </label>}
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record a video with your camera">
-                  <Camera className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Record video'}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    capture="environment"
-                    className="hidden"
-                    disabled={clipUploading}
-                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
-                  />
-                </label>}
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record audio with your microphone">
-                  <Mic className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Record audio'}
-                  <input
-                    type="file"
-                    accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
-                    // @ts-expect-error "microphone" is valid HTML5 capture value for audio inputs
-                    capture="microphone"
-                    className="hidden"
-                    disabled={clipUploading}
-                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
-                  />
-                </label>}
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick an audio file from your device">
-                  <Headphones className="h-4 w-4" /> Audio from library
-                  <input
-                    type="file"
-                    accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
-                    className="hidden"
-                    disabled={clipUploading}
-                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
-                  />
-                </label>}
-                <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('clip'); }}>
-                  From media library
-                </Button>
+              <div className="space-y-3">
+                {/* Drag-and-drop zone */}
+                {(!connected || mediaUploadsEnabled()) && (
+                  <div
+                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-navy', 'bg-navy-tint/30'); }}
+                    onDragLeave={(e) => { e.currentTarget.classList.remove('border-navy', 'bg-navy-tint/30'); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.classList.remove('border-navy', 'bg-navy-tint/30');
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) void onClipUpload(f);
+                    }}
+                    className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line-strong bg-wash px-4 py-6 text-center transition-colors hover:border-navy hover:bg-navy-tint/20"
+                    onClick={() => document.getElementById('clip-file-input')?.click()}
+                  >
+                    <Film className="mb-2 h-5 w-5 text-muted" />
+                    <p className="text-sm font-bold text-ink">
+                      {clipUploading ? 'Uploading…' : 'Drag a video or audio file here'}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">or click to choose from your device · MP4, WebM, MOV, MP3, WAV up to 50 MB</p>
+                    <input
+                      id="clip-file-input"
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/ogg"
+                      className="hidden"
+                      disabled={clipUploading}
+                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick a video from your device">
+                    <Film className="h-4 w-4" /> Video from library
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      className="hidden"
+                      disabled={clipUploading}
+                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                    />
+                  </label>}
+                  {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record a video with your camera">
+                    <Camera className="h-4 w-4" /> Record video
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      capture="environment"
+                      className="hidden"
+                      disabled={clipUploading}
+                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                    />
+                  </label>}
+                  {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record audio with your microphone">
+                    <Mic className="h-4 w-4" /> Record audio
+                    <input
+                      type="file"
+                      accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
+                      // @ts-expect-error "microphone" is valid HTML5 capture value for audio inputs
+                      capture="microphone"
+                      className="hidden"
+                      disabled={clipUploading}
+                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                    />
+                  </label>}
+                  {(!connected || mediaUploadsEnabled()) && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick an audio file from your device">
+                    <Headphones className="h-4 w-4" /> Audio from library
+                    <input
+                      type="file"
+                      accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
+                      className="hidden"
+                      disabled={clipUploading}
+                      onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                    />
+                  </label>}
+                  <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('clip'); }}>
+                    From media library
+                  </Button>
+                </div>
+                {clipUploading && <p className="text-sm font-bold text-navy">Uploading your file — please wait…</p>}
               </div>
 
               {form.media.length === 0 ? (
-                <p className="text-sm text-muted">No clips on this story yet. Readers will see them under the hero image.</p>
+                <p className="rounded-lg border border-dashed border-line bg-wash px-4 py-6 text-center text-sm text-muted">
+                  No clips on this story yet. Upload a video or audio clip, record from your camera or microphone, or add a YouTube link above. Readers will see them under the hero image.
+                </p>
               ) : (
                 <ul className="space-y-4">
                   {form.media.map((m, i) => (
                     <li key={`${m.kind}-${m.url}-${i}`} className="border border-line bg-wash p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <Badge tone={m.kind === 'youtube' ? 'brand' : m.kind === 'audio' ? 'navy' : 'ink'}>
-                          {m.kind === 'youtube' ? 'YouTube' : m.kind === 'audio' ? 'Audio' : 'Video'}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={m.kind === 'youtube' ? 'brand' : m.kind === 'audio' ? 'navy' : 'ink'}>
+                            {m.kind === 'youtube' ? 'YouTube' : m.kind === 'audio' ? 'Audio' : 'Video'}
+                          </Badge>
+                          {m.file_name && (
+                            <span className="text-sm font-bold text-ink truncate max-w-[200px]">{m.file_name}</span>
+                          )}
+                          {m.size != null && m.size > 0 && (
+                            <span className="text-xs text-muted">{fmtSize(m.size)}</span>
+                          )}
+                        </div>
                         <Button type="button" size="sm" variant="danger" onClick={() => removeMedia(i)}>
                           Remove
                         </Button>
