@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Save, Send, Clock, EyeOff, Trash2, ImagePlus, X, Youtube, Film, Headphones,
-  Mic, Square, Sparkles, Play, Pause, Plus, Repeat2, Facebook, MessageCircle, Copy, Check,
+  Mic, Square, Sparkles, Play, Pause, Plus, Repeat2, Facebook, MessageCircle, Copy, Check, Camera,
 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, ApiError, errMsg } from '../lib/api';
@@ -711,8 +711,8 @@ export default function ArticleEditor() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
-                  <Film className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Upload short video'}
+                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick a video from your device">
+                  <Film className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Video from library'}
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
@@ -721,8 +721,31 @@ export default function ArticleEditor() {
                     onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
                   />
                 </label>}
-                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash">
-                  <Headphones className="h-4 w-4" /> Upload audio
+                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record a video with your camera">
+                  <Camera className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Record video'}
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    capture="environment"
+                    className="hidden"
+                    disabled={clipUploading}
+                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                  />
+                </label>}
+                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Record audio with your microphone">
+                  <Mic className="h-4 w-4" /> {clipUploading ? 'Uploading…' : 'Record audio'}
+                  <input
+                    type="file"
+                    accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
+                    // @ts-expect-error "microphone" is valid HTML5 capture value for audio inputs
+                    capture="microphone"
+                    className="hidden"
+                    disabled={clipUploading}
+                    onChange={(e) => e.target.files?.[0] && onClipUpload(e.target.files[0])}
+                  />
+                </label>}
+                {!connected && <label className="inline-flex h-11 cursor-pointer items-center gap-2 border border-line-strong bg-paper px-4 text-[15px] font-bold hover:bg-wash" title="Pick an audio file from your device">
+                  <Headphones className="h-4 w-4" /> Audio from library
                   <input
                     type="file"
                     accept="audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/*"
@@ -732,7 +755,7 @@ export default function ArticleEditor() {
                   />
                 </label>}
                 <Button type="button" variant="outline" onClick={() => { media.reload(); setPicker('clip'); }}>
-                  From library
+                  From media library
                 </Button>
               </div>
 
