@@ -4,6 +4,7 @@ import { useApi } from '../hooks/useApi';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Badge, Card, CardHead, ErrorBox, PageHeader, Spinner, fmtDate, fmtNum } from '../components/ui';
+import { NewsroomImage } from '../lib/newsroomImages';
 import type { Article } from '../lib/types';
 
 type ArticleResponse = { items: Article[]; counts: Record<string, number> };
@@ -45,10 +46,15 @@ export default function NewsroomDashboard() {
       <Card>
         <CardHead title="Recently updated" note="Stories accessible to your account" />
         {recent.length === 0 ? <p className="p-5 text-sm text-muted">No stories yet.</p> : <ul className="divide-y divide-line">
-          {recent.map(article => <li key={article.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+          {recent.map(article => <li key={article.id} className="flex items-center gap-3 px-5 py-3">
+            {article.image_url ? (
+              <NewsroomImage src={article.image_url} alt="" className="h-12 w-16 shrink-0 rounded object-cover" />
+            ) : (
+              <div className="h-12 w-16 shrink-0 rounded bg-wash" />
+            )}
             <Badge tone={article.status}>{article.status}</Badge>
-            <Link to={`/articles/${article.id}`} className="flex-1 font-bold text-ink hover:text-brand">{article.headline}</Link>
-            <span className="text-sm text-muted">{fmtDate(article.updated_at || article.created_at)}</span>
+            <Link to={`/articles/${article.id}`} className="flex-1 truncate font-bold text-ink hover:text-brand">{article.headline}</Link>
+            <span className="shrink-0 text-sm text-muted">{fmtDate(article.updated_at || article.created_at)}</span>
           </li>)}
         </ul>}
       </Card>
