@@ -13,6 +13,7 @@ import {
 import { RichTextEditor } from '../components/RichTextEditor';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
 import { uploadMedia, mediaUploadsEnabled } from '../lib/newsroomMedia';
+import { generateVideoThumb } from '../lib/videoThumb';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
 import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
@@ -288,6 +289,11 @@ export default function ArticleEditor() {
       const row = await uploadFile(file);
       const kind: MediaEmbed['kind'] =
         row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
+      let thumbnail: string | null = null;
+      if (kind === 'video') {
+        thumbnail = await generateVideoThumb(file);
+      }
+
       const embed: MediaEmbed = {
         kind,
         url: row.url,
@@ -301,6 +307,7 @@ export default function ArticleEditor() {
         content_type: row.content_type,
         size: row.size,
         file_name: row.file_name,
+        thumbnail,
       };
       set({ media: [...form.media, embed] });
       media.reload(true);
@@ -513,6 +520,11 @@ export default function ArticleEditor() {
       const transcriptText = clean.length
         ? clean.map((s) => `[${fmtClock(s.start)}] ${s.speaker}: ${s.text.trim()}`).join('\n')
         : 'No transcript captured — add one by hand.';
+      let thumbnail: string | null = null;
+      if (kind === 'video') {
+        thumbnail = await generateVideoThumb(file);
+      }
+
       const embed: MediaEmbed = {
         kind: 'audio',
         url: row.url,

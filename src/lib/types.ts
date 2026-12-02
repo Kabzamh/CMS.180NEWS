@@ -108,6 +108,7 @@ export interface MediaEmbed {
   content_type?: string | null;
   size?: number | null;
   file_name?: string | null;
+  thumbnail?: string | null;
   transcript?: string;
   segments?: TranscriptSegment[];
 }
