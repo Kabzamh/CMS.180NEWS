@@ -832,7 +832,6 @@ export default function ArticleEditor() {
               {connected && imageUploadsEnabled() && <p className="text-sm text-muted">PNG, JPEG or WebP up to 6 MB. Uploads stay private until used in a published story.</p>}
               {connected && imageUploadsEnabled() && pendingUploads.length > 0 && <div className="space-y-2 border border-line-strong p-3 text-sm"><p>Uncertain uploads: check the result before retrying.</p>{pendingUploads.map(u => <div key={u.id} className="flex items-center gap-2"><span className="break-all">{u.id}</span><button type="button" className="underline" onClick={() => void checkUpload(u.id)}>Check upload</button><button type="button" className="underline" onClick={() => { if (window.confirm('Forget this recovery ID? This does not cancel or delete an upload and may make its result harder to find.')) void acknowledgePrivateHero(u.id).then(refreshUploads).catch(() => setRecoveryMessage('Could not forget upload.')); }}>Forget</button></div>)}</div>}
               {recoveryMessage && <p role="status" className="text-sm text-muted">{recoveryMessage}</p>}
-              <Input label="Caption" value={form.image_caption} onChange={(e) => set({ image_caption: e.target.value })} />
               <Input label="Credit" value={form.image_credit} onChange={(e) => set({ image_credit: e.target.value })} />
             </div>
           </Card>
