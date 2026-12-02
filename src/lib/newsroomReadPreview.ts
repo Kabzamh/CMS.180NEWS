@@ -359,7 +359,7 @@ export async function newsroomReadPreview(
   if (url.pathname === '/api/comments') {
     if (url.searchParams.get('counts') === '1') return rpc('newsroom_comments_counts');
     if (method === 'GET') {
-      const result = await rpc('newsroom_collection_read', { p_collection: 'comments' });
+      const result = await rpc('newsroom_comments_list');
       if (result.status !== 200) return result;
       const all = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
       const status = url.searchParams.get('status');
