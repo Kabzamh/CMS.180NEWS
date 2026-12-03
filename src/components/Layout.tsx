@@ -31,6 +31,7 @@ import {
   AlarmClock,
   Mic,
   Workflow,
+  ScrollText,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -57,6 +58,7 @@ const nav = [
       { to: '/assignments', label: 'Assignments', icon: UserCheck },
       { to: '/calendar', label: 'Calendar', icon: CalendarDays },
       { to: '/automations', label: 'Automations', icon: Workflow, roles: ['owner', 'editor'] as const },
+      { to: '/records', label: 'Audit log', icon: ScrollText },
     ],
   },
   {
@@ -127,7 +129,7 @@ export default function Layout() {
   const connected = import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
   // Every desk route is available: each feature is gated per-action by the
   // SECURITY DEFINER RPCs, which enforce the newsroom role model.
-  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads', '/scheduled', '/media', '/breaking', '/comments', '/notifications', '/mail', '/notes', '/reminders', '/interviews', '/automations', '/assignments', '/calendar', '/categories', '/tags', '/authors', '/analytics', '/settings', '/users', '/account']);
+  const availableRoutes = new Set(['/', '/articles', '/homepage', '/ads', '/scheduled', '/media', '/breaking', '/comments', '/notifications', '/mail', '/notes', '/reminders', '/interviews', '/automations', '/assignments', '/calendar', '/records', '/categories', '/tags', '/authors', '/analytics', '/settings', '/users', '/account']);
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(0);
