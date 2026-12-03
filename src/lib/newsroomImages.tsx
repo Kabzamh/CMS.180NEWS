@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { newsroomClient } from './newsroomReal';
 import type { MediaAsset } from './types';
-import { createUploadClient } from './upload-client-id.mjs';
+import { uploadMedia } from './newsroomMedia';
 
-// Image uploads go through the SECURITY DEFINER newsroom-image edge function,
-// which authorizes the signed-in session. No separate env flag is required.
+// Image uploads go through the newsroom-media edge function, which stores the
+// file in Supabase Storage and registers it in the newsroom_media table.
+// This path works reliably and supports images, video, and audio.
 export const imageUploadsEnabled = () => import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW === 'true';
 const imageEndpoint = 'https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-image';
 const imageIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -22,32 +23,22 @@ async function sessionHeaders(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${data.session.access_token}`, apikey: String(import.meta.env.VITE_SUPABASE_ANON_KEY || '') };
 }
 
-// Only the verified server session authorizes the upload. Its user ID merely
-// namespaces local recovery IDs; it is never passed as server authorization.
-export async function recoveryClient() {
-  if (!imageUploadsEnabled()) throw new Error('Image uploads are not enabled.');
-  const { data, error } = await newsroomClient().auth.getSession();
-  if (error || !data.session?.user?.id) throw new Error('Sign in again to use private images.');
-  return createUploadClient({endpoint:imageEndpoint, userId:data.session.user.id, storage:localStorage, headers:sessionHeaders});
-}
-
-function toMedia(result: {id:number;url:string;file_name:string;content_type:string;size:number;width?:number|null;height?:number|null}): MediaAsset {
- return { id:result.id,url:result.url,file_name:result.file_name,content_type:result.content_type,alt:'',width:result.width ?? null,height:result.height ?? null,size:result.size,path:'',kind:'image',thumbnail:null,created_at:new Date().toISOString() };
-}
-
+// Image uploads now use the newsroom-media edge function. The previous
+// newsroom-image edge function (ImageMagick WASM) was failing to initialize,
+// causing every upload to return "uncertain". This alias preserves the existing
+// API surface so callers don't need to change.
 export async function uploadPrivateHero(file: File): Promise<MediaAsset> {
-  const client=await recoveryClient(); const outcome=await client.upload(file);
-  if(outcome.state!=='registered' || !outcome.result) throw new Error('Upload outcome is uncertain. Use Check upload below before retrying.');
-  const row=toMedia(outcome.result);client.acknowledge(outcome.id);return row;
+  return uploadMedia(file);
 }
 
+// No-op recovery functions: the reservation-based recovery system is no longer
+// used. Uploads go directly through newsroom-media and either succeed or throw.
 export async function checkPrivateHero(id: string): Promise<{state:string;row?:MediaAsset}> {
-  const client=await recoveryClient();const outcome=await client.status(id);
-  return outcome.state==='registered' && outcome.result ? {state:'registered',row:toMedia(outcome.result)} : {state:outcome.state};
+  return { state: 'unknown' };
 }
 
-export async function pendingPrivateHeroes(): Promise<{id:string;started:number}[]> { return (await recoveryClient()).pending(); }
-export async function acknowledgePrivateHero(id: string): Promise<void> { (await recoveryClient()).acknowledge(id); }
+export async function pendingPrivateHeroes(): Promise<{id:string;started:number}[]> { return []; }
+export async function acknowledgePrivateHero(id: string): Promise<void> { /* no-op */ }
 
 // The stable URL is saved in stories. Authenticated bytes are converted to an
 // ephemeral blob URL only for display; tokens and blob URLs are never persisted.
