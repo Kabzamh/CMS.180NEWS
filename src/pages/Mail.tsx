@@ -660,25 +660,6 @@ export default function MailPage() {
             </Card>
           )}
 
-          {!compose && !selected && (
-            <Card className="rounded-xl p-5">
-              <h2 className="text-lg font-extrabold">Quick send</h2>
-              <p className="mt-1 text-sm text-muted">Pick a colleague to message, or select a conversation on the left to read it here.</p>
-              <ul className="mt-4 divide-y divide-line border border-line">
-                {recipients.slice(0, 12).map(([email, label]) => (
-                  <li key={email} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate font-bold text-ink">{label}</p>
-                      <a href={`mailto:${email}`} className="text-sm font-bold text-navy hover:underline">{email}</a>
-                    </div>
-                    <Button size="sm" variant="outline" onClick={() => openCompose({ to: email })}>
-                      Mail
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
         </div>
         </div>
       </div>
