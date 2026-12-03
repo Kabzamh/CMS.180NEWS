@@ -13,7 +13,6 @@ import {
 import { RichTextEditor } from '../components/RichTextEditor';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
 import { uploadMedia, mediaUploadsEnabled } from '../lib/newsroomMedia';
-import { generateVideoThumb } from '../lib/videoThumb';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
 import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
@@ -292,23 +291,10 @@ export default function ArticleEditor() {
     const row = await uploadFile(file);
     const kind: MediaEmbed['kind'] =
       row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
-    let thumbnail: string | null = null;
-    if (kind === 'video') {
-      const thumbBlob = await generateVideoThumb(file);
-      if (thumbBlob) {
-        const thumbFile = new File([thumbBlob], `${row.file_name}.jpg`, { type: 'image/jpeg' });
-        try {
-          const thumbAsset = await uploadMedia(thumbFile);
-          thumbnail = thumbAsset.url;
-        } catch {
-          thumbnail = null;
-        }
-      }
-    }
     return {
       kind, url: row.url, youtube_id: null, title: row.file_name || '', caption: '', credit: '',
       slot: 'top', width: row.width, height: row.height, content_type: row.content_type,
-      size: row.size, file_name: row.file_name, thumbnail,
+      size: row.size, file_name: row.file_name, thumbnail: row.thumbnail ?? null,
     };
   };
 
@@ -704,6 +690,7 @@ export default function ArticleEditor() {
                   onChange={(e) => set({ headline: e.target.value })}
                   error={fields.headline}
                   maxLength={200}
+                  className="font-bold"
                 />
                 <div className="mt-1 text-right text-xs text-muted">{form.headline.length}/200</div>
               </div>
@@ -717,13 +704,6 @@ export default function ArticleEditor() {
                 <div className="mt-1 text-right text-xs text-muted">{form.summary.length} characters</div>
               </div>
             </div>
-            <TextArea
-              label="Summary"
-              rows={3}
-              value={form.summary}
-              onChange={(e) => set({ summary: e.target.value })}
-              hint="Shown on cards and in feeds."
-            />
             <RichTextEditor
               label="Body"
               value={form.body}
@@ -832,6 +812,7 @@ export default function ArticleEditor() {
               {connected && imageUploadsEnabled() && <p className="text-sm text-muted">PNG, JPEG or WebP up to 6 MB. Uploads stay private until used in a published story.</p>}
               {connected && imageUploadsEnabled() && pendingUploads.length > 0 && <div className="space-y-2 border border-line-strong p-3 text-sm"><p>Uncertain uploads: check the result before retrying.</p>{pendingUploads.map(u => <div key={u.id} className="flex items-center gap-2"><span className="break-all">{u.id}</span><button type="button" className="underline" onClick={() => void checkUpload(u.id)}>Check upload</button><button type="button" className="underline" onClick={() => { if (window.confirm('Forget this recovery ID? This does not cancel or delete an upload and may make its result harder to find.')) void acknowledgePrivateHero(u.id).then(refreshUploads).catch(() => setRecoveryMessage('Could not forget upload.')); }}>Forget</button></div>)}</div>}
               {recoveryMessage && <p role="status" className="text-sm text-muted">{recoveryMessage}</p>}
+              <Input label="Caption" value={form.image_caption} onChange={(e) => set({ image_caption: e.target.value })} hint="Shown under the hero image on the news app." />
               <Input label="Credit" value={form.image_credit} onChange={(e) => set({ image_credit: e.target.value })} />
             </div>
           </Card>
@@ -1556,6 +1537,7 @@ export default function ArticleEditor() {
                                 content_type: m.content_type,
                                 size: m.size,
                                 file_name: m.file_name,
+                                thumbnail: m.thumbnail ?? null,
                               },
                             ],
                           });
@@ -1566,7 +1548,11 @@ export default function ArticleEditor() {
                       {m.kind === 'image' || m.content_type?.startsWith('image/') ? (
                         <NewsroomImage src={m.url} alt={m.alt || ''} className="aspect-video w-full object-cover" />
                       ) : m.kind === 'video' || m.content_type?.startsWith('video/') ? (
-                        <video src={m.url} className="aspect-video w-full object-cover" muted />
+                        m.thumbnail ? (
+                          <img src={m.thumbnail} alt={m.file_name || ''} className="aspect-video w-full object-cover" />
+                        ) : (
+                          <video src={m.url} className="aspect-video w-full object-cover" muted />
+                        )
                       ) : (
                         <div className="flex aspect-video items-center justify-center bg-navy-tint text-sm font-bold text-navy">Audio</div>
                       )}

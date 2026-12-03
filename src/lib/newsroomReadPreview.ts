@@ -390,7 +390,25 @@ export async function newsroomReadPreview(
 
   // ---------------------------------------------------------------- media
   if (url.pathname === '/api/media') {
-    if (method === 'GET') return rpc('newsroom_collection_read', { p_collection: 'media' });
+    if (method === 'GET') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'media' });
+      if (result.status !== 200) return result;
+      const rows = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const imageByName = new Map<string, string>();
+      for (const r of rows) {
+        if (String(r.kind) === 'image' && r.url) {
+          imageByName.set(String(r.file_name || ''), String(r.url));
+        }
+      }
+      const enriched = rows.map((r) => {
+        if (String(r.kind) === 'video' && r.file_name) {
+          const thumb = imageByName.get(`${r.file_name}.jpg`);
+          if (thumb) return { ...r, thumbnail: thumb };
+        }
+        return r;
+      });
+      return { status: 200, body: enriched };
+    }
     if (method === 'POST') {
       const body = (payload || {}) as Record<string, unknown>;
       // Map camelCase fields from the client to the snake_case RPC expected fields.

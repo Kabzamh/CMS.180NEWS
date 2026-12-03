@@ -145,6 +145,7 @@ export interface MediaAsset {
   size: number | null;
   path: string;
   kind: string;
+  thumbnail: string | null;
   created_at: string;
 }
 

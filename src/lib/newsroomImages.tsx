@@ -31,8 +31,8 @@ export async function recoveryClient() {
   return createUploadClient({endpoint:imageEndpoint, userId:data.session.user.id, storage:localStorage, headers:sessionHeaders});
 }
 
-function toMedia(result: {id:number;url:string;file_name:string;content_type:string;size:number}): MediaAsset {
- return { id:result.id,url:result.url,file_name:result.file_name,content_type:result.content_type,alt:'',width:null,height:null,size:result.size,path:'',kind:'image',created_at:new Date().toISOString() };
+function toMedia(result: {id:number;url:string;file_name:string;content_type:string;size:number;width?:number|null;height?:number|null}): MediaAsset {
+ return { id:result.id,url:result.url,file_name:result.file_name,content_type:result.content_type,alt:'',width:result.width ?? null,height:result.height ?? null,size:result.size,path:'',kind:'image',thumbnail:null,created_at:new Date().toISOString() };
 }
 
 export async function uploadPrivateHero(file: File): Promise<MediaAsset> {

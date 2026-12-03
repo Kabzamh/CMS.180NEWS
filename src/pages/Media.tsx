@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Upload, Trash2 } from 'lucide-react';
+import { Upload, Trash2, Pencil } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
 import { PageHeader, Card, Button, Input, Spinner, ErrorBox, Toast, Empty } from '../components/ui';
 import type { MediaAsset } from '../lib/types';
+
+function fmtSize(bytes: number | null | undefined): string {
+  if (bytes == null || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function MediaPage() {
   const list = useApi<MediaAsset[]>(() => api('/api/media'), []);
@@ -117,22 +124,46 @@ export default function MediaPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 md:grid-cols-4">
             {items.map((m) => (
-              <div key={m.id} className="border border-line bg-wash">
-                {m.kind === 'image' || m.content_type?.startsWith('image/') ? (
-                  <NewsroomImage src={m.url} alt={m.alt || ''} className="aspect-video w-full object-cover" />
-                ) : m.kind === 'video' || m.content_type?.startsWith('video/') ? (
-                  <video src={m.url} className="aspect-video w-full object-cover" controls />
-                ) : (
-                  <div className="flex aspect-video items-center justify-center bg-navy-tint text-sm font-bold text-navy">Audio</div>
-                )}
-                <div className="space-y-2 p-2">
-                  <p className="truncate text-xs font-bold text-ink">{m.file_name}</p>
-                  {!connected && <div className="flex gap-1">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => { setEdit(m); setAlt(m.alt || ''); }}>Alt</Button>
-                    <Button size="sm" variant="danger" onClick={() => remove(m)} aria-label="Delete">
+              <div key={m.id} className="group border border-line bg-wash transition-colors hover:border-navy">
+                <div className="relative aspect-video w-full overflow-hidden bg-ink">
+                  {m.kind === 'image' || m.content_type?.startsWith('image/') ? (
+                    <NewsroomImage src={m.url} alt={m.alt || ''} className="h-full w-full object-cover" />
+                  ) : m.kind === 'video' || m.content_type?.startsWith('video/') ? (
+                    m.thumbnail ? (
+                      <img src={m.thumbnail} alt={m.file_name || ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <video src={m.url} className="h-full w-full object-cover" muted />
+                    )
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-navy-tint text-sm font-bold text-navy">Audio</div>
+                  )}
+                  <span className="absolute left-1.5 top-1.5 rounded bg-ink/75 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    {m.kind === 'image' ? 'Image' : m.kind === 'video' ? 'Video' : m.kind === 'audio' ? 'Audio' : m.kind}
+                  </span>
+                  <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <button
+                      type="button"
+                      className="cursor-pointer rounded bg-ink/75 p-1.5 text-white hover:bg-ink"
+                      aria-label="Edit description"
+                      onClick={() => { setEdit(m); setAlt(m.alt || ''); }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="cursor-pointer rounded bg-ink/75 p-1.5 text-white hover:bg-brand"
+                      aria-label="Delete"
+                      onClick={() => remove(m)}
+                    >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1 p-2">
+                  <p className="truncate text-xs font-bold text-ink">{m.file_name}</p>
+                  <p className="text-[11px] text-muted">
+                    {fmtSize(m.size)}{m.width && m.height ? ` · ${m.width}×${m.height}` : ''}
+                  </p>
                 </div>
               </div>
             ))}

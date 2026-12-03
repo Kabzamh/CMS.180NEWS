@@ -5,6 +5,7 @@
  * `newsroom_media` table via the `newsroom_media_save` RPC.
  */
 import { newsroomClient } from './newsroomReal';
+import { generateVideoThumb } from './videoThumb';
 import type { MediaAsset } from './types';
 
 const mediaEndpoint = 'https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-media';
@@ -38,7 +39,7 @@ export async function uploadMedia(file: File): Promise<MediaAsset> {
   const result = await res.json();
   // The edge function returns the RPC response: { id, data: {url, file_name, ...}, revision }
   const row = (result.data || result) as Record<string, unknown>;
-  return {
+  const asset: MediaAsset = {
     id: result.id ?? (row.id as number) ?? 0,
     url: String(row.url || ''),
     file_name: String(row.file_name || ''),
@@ -49,6 +50,26 @@ export async function uploadMedia(file: File): Promise<MediaAsset> {
     size: (row.size as number) ?? null,
     path: String(row.path || ''),
     kind: String(row.kind || 'video'),
+    thumbnail: null,
     created_at: new Date().toISOString(),
   };
+  if (asset.kind === 'video' || asset.content_type.startsWith('video/')) {
+    const thumbBlob = await generateVideoThumb(file);
+    if (thumbBlob) {
+      try {
+        const thumbFile = new File([thumbBlob], `${asset.file_name}.jpg`, { type: 'image/jpeg' });
+        const thumbFormData = new FormData();
+        thumbFormData.append('file', thumbFile);
+        const thumbRes = await fetch(mediaEndpoint, { method: 'POST', headers, body: thumbFormData });
+        if (thumbRes.ok) {
+          const thumbResult = await thumbRes.json();
+          const thumbRow = (thumbResult.data || thumbResult) as Record<string, unknown>;
+          asset.thumbnail = String(thumbRow.url || '') || null;
+        }
+      } catch {
+        asset.thumbnail = null;
+      }
+    }
+  }
+  return asset;
 }
