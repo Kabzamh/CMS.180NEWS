@@ -1,12 +1,134 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Facebook, MessageCircle, Link2, Check } from 'lucide-react';
+import { Facebook, MessageCircle, Link2, Check, Send } from 'lucide-react';
 import { useApi } from '../../hooks/useApi';
 import { api } from '../../lib/api';
 import { Spinner, ErrorBox, fmtDate } from '../../components/ui';
 import { MediaPlayer } from '../../components/MediaPlayer';
 import { AdBanner, pickAds } from '../../components/AdBanner';
 import type { AdSlot, Article } from '../../lib/types';
+
+interface PublicComment {
+  id: number;
+  article_id: number;
+  name: string;
+  body: string;
+  status: string;
+  created_at: string;
+}
+
+/** Comments section for the public story page — shows approved comments and
+ * lets readers submit new ones. Comments go through the newsroom-public
+ * edge function which stores them as 'pending' for staff moderation. */
+function Comments({ articleId }: { articleId: number }) {
+  const [comments, setComments] = useState<PublicComment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState('');
+  const [body, setBody] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  const loadComments = useCallback(async () => {
+    try {
+      const data = await api<{ items: PublicComment[] }>(
+        `/api/public?resource=comments&article_id=${articleId}&status=approved`
+      );
+      setComments(data.items || []);
+    } catch {
+      setComments([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [articleId]);
+
+  useEffect(() => {
+    loadComments();
+  }, [loadComments]);
+
+  const submitComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !body.trim()) return;
+    setPosting(true);
+    setError('');
+    setSuccess(false);
+    try {
+      await api('/api/public?resource=comments', {
+        method: 'POST',
+        body: { article_id: articleId, name: name.trim(), body: body.trim() },
+      });
+      setName('');
+      setBody('');
+      setSuccess(true);
+      setTimeout(() => setSuccess(false), 4000);
+      await loadComments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not post comment.');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  return (
+    <section className="mt-12 border-t border-line pt-8">
+      <h2 className="text-lg font-black tracking-tight text-ink">
+        Comments ({comments.length})
+      </h2>
+
+      <form onSubmit={submitComment} className="mt-6 space-y-3">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Your name"
+          maxLength={80}
+          className="w-full border border-line-strong bg-paper px-3 py-2.5 text-sm font-semibold text-ink outline-none focus:border-navy focus:ring-2 focus:ring-navy/20"
+        />
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Add your comment…"
+          rows={4}
+          maxLength={2000}
+          className="w-full resize-none border border-line-strong bg-paper px-3 py-2.5 text-sm text-ink outline-none focus:border-navy focus:ring-2 focus:ring-navy/20"
+        />
+        {error && <p className="text-sm font-bold text-brand">{error}</p>}
+        {success && (
+          <p className="text-sm font-bold text-emerald-600">
+            Thanks! Your comment has been submitted and will appear once approved.
+          </p>
+        )}
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={posting || !name.trim() || !body.trim()}
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-navy px-4 text-sm font-bold text-white transition-colors hover:bg-navy-deep disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+            {posting ? 'Posting…' : 'Post comment'}
+          </button>
+        </div>
+      </form>
+
+      <div className="mt-8 space-y-5">
+        {loading ? (
+          <Spinner label="Loading comments" />
+        ) : comments.length === 0 ? (
+          <p className="text-sm text-muted">No comments yet. Be the first to comment.</p>
+        ) : (
+          comments.map((c) => (
+            <div key={c.id} className="border-l-2 border-line-strong pl-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-bold text-ink">{c.name}</p>
+                <time className="text-xs text-muted">{fmtDate(c.created_at)}</time>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-body whitespace-pre-wrap">{c.body}</p>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** Reader-facing share row — opens Facebook's and WhatsApp's own share
  * dialogs with the story's headline and canonical link, plus a one-click
@@ -178,6 +300,8 @@ export default function SiteStory() {
             ))}
           </div>
         )}
+
+        <Comments articleId={data.id} />
       </article>
 
       <AdBanner ads={ads} slot="bottom" />
