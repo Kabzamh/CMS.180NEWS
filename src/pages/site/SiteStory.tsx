@@ -31,10 +31,10 @@ function Comments({ articleId }: { articleId: number }) {
 
   const loadComments = useCallback(async () => {
     try {
-      const data = await api<{ items: PublicComment[] }>(
-        `/api/public?resource=comments&article_id=${articleId}&status=approved`
+      const data = await api<PublicComment[]>(
+        `/api/public?resource=comments&id=${articleId}&status=approved`
       );
-      setComments(data.items || []);
+      setComments(Array.isArray(data) ? data : []);
     } catch {
       setComments([]);
     } finally {
@@ -53,9 +53,9 @@ function Comments({ articleId }: { articleId: number }) {
     setError('');
     setSuccess(false);
     try {
-      await api('/api/public?resource=comments', {
+      await api('/api/public?resource=comment', {
         method: 'POST',
-        body: { article_id: articleId, name: name.trim(), body: body.trim() },
+        body: { id: articleId, name: name.trim(), body: body.trim() },
       });
       setName('');
       setBody('');
