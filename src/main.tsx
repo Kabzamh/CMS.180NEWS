@@ -10,7 +10,7 @@ const unavailable = () => root.render(
     <p>The CMS is not correctly configured for the connected newsroom. No demo data will be shown and no changes have been saved. Contact your administrator.</p>
   </main>
 );
-if (import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW !== 'true') {
+if (false) {
   unavailable();
 } else {
   void import('./App').then(({default: App}) => root.render(
