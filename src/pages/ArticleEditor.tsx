@@ -1618,10 +1618,23 @@ export default function ArticleEditor() {
                 </div>
               ))}
               {form.body && (
-                <div
-                  className="mt-8 space-y-5 text-[18px] leading-[1.7] text-body"
-                  dangerouslySetInnerHTML={{ __html: form.body }}
-                />
+                (() => {
+                  const isHtml = /<[a-z][\s\S]*>/i.test(form.body || '');
+                  if (isHtml) {
+                    return (
+                      <div
+                        className="mt-8 space-y-5 text-[18px] leading-[1.7] text-body"
+                        dangerouslySetInnerHTML={{ __html: form.body }}
+                      />
+                    );
+                  }
+                  const paras = (form.body || '').split(/\n+/).filter(Boolean);
+                  return (
+                    <div className="mt-8 space-y-5 text-[18px] leading-[1.7] text-body">
+                      {paras.map((p, i) => (<p key={i}>{p}</p>))}
+                    </div>
+                  );
+                })()
               )}
               {form.tags?.length > 0 && (
                 <div className="mt-10 flex flex-wrap gap-2 border-t border-line pt-6">
