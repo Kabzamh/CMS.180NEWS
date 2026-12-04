@@ -413,7 +413,7 @@ export default function MailPage() {
 
         {/* Message list + reading pane — side by side like Gmail, and they
             grow to fill the space the folder menu frees up when it's hidden. */}
-        <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_1.3fr]">
+        <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Card className="min-h-[460px] overflow-hidden rounded-xl">
           {/* Gmail list toolbar: select-all + bulk actions once something is checked */}
           <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
@@ -488,7 +488,7 @@ export default function MailPage() {
                     <div
                       onClick={() => openMsg(m)}
                       className={cn(
-                        'flex w-full cursor-pointer items-center gap-1 px-2 py-2.5 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]',
+                        'flex w-full cursor-pointer items-start gap-1 px-3 py-3 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]',
                         selectedId === m.id && 'bg-navy-tint/40',
                         unread && !isChecked && 'bg-navy-tint/15'
                       )}
@@ -520,8 +520,9 @@ export default function MailPage() {
                         <p className={cn('truncate text-[14px]', unread ? 'font-bold text-ink' : 'text-body')}>
                           {m.draft && <span className="text-brand">Draft · </span>}
                           {m.subject || '(no subject)'}
-                          <span className="font-normal text-muted"> — {m.body.replace(/\s+/g, ' ')}</span>
+                          <span className="font-normal text-muted"> — {m.body.replace(/\s+/g, ' ').slice(0, 120)}</span>
                         </p>
+                        <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">{m.body.replace(/\s+/g, ' ')}</p>
                       </div>
                     </div>
                   </li>
@@ -579,8 +580,8 @@ export default function MailPage() {
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="Compose email"
-                  rows={10}
-                  className="w-full resize-none border-0 bg-transparent px-4 py-3 text-[14.5px] leading-relaxed text-ink outline-none placeholder:text-off"
+                  rows={14}
+                  className="w-full resize-none border-0 bg-transparent px-4 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-off"
                 />
                 {fields.body && <p className="px-4 pb-2 text-xs font-bold text-brand">{fields.body}</p>}
                 <div className="flex items-center gap-2 border-t border-line bg-wash px-4 py-3">
@@ -601,7 +602,7 @@ export default function MailPage() {
           )}
 
           {selected && !compose && (
-            <Card className="rounded-xl p-5">
+            <Card className="rounded-xl p-6">
               <div className="mb-3 flex flex-wrap items-center gap-1">
                 <button type="button" onClick={() => setSelectedId(null)} className="mr-1 flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink lg:hidden" aria-label="Back">
                   <ChevronLeft className="h-4 w-4" />
@@ -634,17 +635,17 @@ export default function MailPage() {
                 </button>
                 {hasSelection && <span className="ml-auto text-xs text-off">{fmtDate(selected.updated_at || selected.created_at)}</span>}
               </div>
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-4">
                 <Avatar name={box === 'sent' ? selected.to_name || selected.to_email : selected.from_name || selected.from_email} />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-xl font-normal text-ink">{selected.subject || '(no subject)'}</h2>
-                  <p className="mt-1 text-sm text-muted">
+                  <h2 className="text-2xl font-bold text-ink">{selected.subject || '(no subject)'}</h2>
+                  <p className="mt-2 text-[15px] text-muted">
                     <span className="font-bold text-ink">{selected.from_name}</span>{' '}
                     <a className="text-navy hover:underline" href={`mailto:${selected.from_email}`}>
                       &lt;{selected.from_email}&gt;
                     </a>
                   </p>
-                  <p className="text-sm text-muted">
+                  <p className="text-[15px] text-muted">
                     to{' '}
                     <a className="text-navy hover:underline" href={`mailto:${selected.to_email}`}>
                       {selected.to_name || selected.to_email}
@@ -652,8 +653,8 @@ export default function MailPage() {
                   </p>
                 </div>
               </div>
-              <div className="mt-5 whitespace-pre-wrap text-[14.5px] leading-relaxed text-body">{selected.body}</div>
-              <div className="mt-6 flex flex-wrap gap-2">
+              <div className="mt-6 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-body">{selected.body}</div>
+              <div className="mt-8 flex flex-wrap gap-2">
                 <Button variant="outline" icon={<Reply className="h-4 w-4" />} onClick={reply}>Reply</Button>
                 <Button variant="outline" icon={<Undo2 className="h-4 w-4" />} onClick={() => setSelectedId(null)}>Close</Button>
               </div>
