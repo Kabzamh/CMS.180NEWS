@@ -40,7 +40,15 @@ export function RichTextEditor({
   }, []);
 
   useEffect(() => {
-    if (ref.current && value !== lastValue.current && document.activeElement !== ref.current) {
+    if (!ref.current || value === lastValue.current) return;
+    if (document.activeElement === ref.current) {
+      // Editor is focused: never overwrite the DOM, but re-emit the current
+      // innerHTML so the parent's state stays in sync with what the user sees.
+      // Without this, a parent-side reset of `value` to '' would silently
+      // drop typed content — the editor would still show the text visually
+      // but form.body would be empty at save time.
+      emit(ref.current.innerHTML);
+    } else {
       ref.current.innerHTML = value;
       updateWordCount();
     }
