@@ -161,7 +161,6 @@ export default function ArticleEditor() {
 
   useEffect(() => {
     if (isNew) {
-      setForm(empty(member?.name || ''));
       setLoading(false);
       return;
     }
@@ -178,7 +177,17 @@ export default function ArticleEditor() {
     return () => {
       alive = false;
     };
-  }, [id, isNew, member?.name]);
+  }, [id, isNew]);
+
+  // Keep the author name in sync with the auth context without resetting the
+  // rest of the form. Previously `member?.name` was in the effect deps above,
+  // so when AuthContext finished loading mid-edit it fired setForm(empty(...))
+  // and wiped out any typed body content (the RichTextEditor still showed the
+  // text visually because its value-effect skips updates while focused, so the
+  // loss was invisible until save).
+  useEffect(() => {
+    if (member?.name) setForm((f) => ({ ...f, author_name: member.name }));
+  }, [member?.name]);
 
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
 
