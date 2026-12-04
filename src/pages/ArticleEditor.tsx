@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  Save, Send, Clock, EyeOff, Trash2, ImagePlus, X, Youtube, Film, Headphones,
+  Save, Send, Clock, Eye, EyeOff, Trash2, ImagePlus, X, Youtube, Film, Headphones,
   Mic, Square, Sparkles, Play, Pause, Plus, Repeat2, Facebook, MessageCircle, Copy, Check, Camera,
 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
@@ -119,6 +119,7 @@ export default function ArticleEditor() {
   const [clipUploadFile, setClipUploadFile] = useState<string | null>(null);
   const [mediaView, setMediaView] = useState<'list' | 'grid'>('list');
   const [mediaSearch, setMediaSearch] = useState('');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [insertingImage, setInsertingImage] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -1386,6 +1387,9 @@ export default function ArticleEditor() {
           </Card>
 
           <Card className="p-4 space-y-2">
+            <Button className="w-full" variant="outline" icon={<Eye className="h-4 w-4" />} onClick={() => setPreviewOpen(true)}>
+              Preview article
+            </Button>
             <Button className="w-full" loading={saving} icon={<Save className="h-4 w-4" />} onClick={() => save('draft')}>
               Save draft
             </Button>
@@ -1575,6 +1579,58 @@ export default function ArticleEditor() {
               <Button variant="outline" onClick={() => setDelOpen(false)}>Cancel</Button>
               <Button variant="danger" loading={saving} onClick={remove}>Delete</Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {previewOpen && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-navy-deep/70">
+          <div className="flex items-center justify-between border-b border-line bg-paper px-4 py-3">
+            <span className="text-sm font-black tracking-tight text-ink">Preview · news app</span>
+            <button type="button" className="cursor-pointer p-1" onClick={() => setPreviewOpen(false)} aria-label="Close preview">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto bg-paper">
+            <article className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+              {form.section && (
+                <p className="text-[11px] font-black tracking-[0.1em] text-brand uppercase">{form.section.replace(/-/g, ' ')}</p>
+              )}
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-ink md:text-5xl md:leading-[1.08]">{form.headline || 'Untitled story'}</h1>
+              {form.summary && <p className="mt-4 text-xl leading-relaxed text-body">{form.summary}</p>}
+              <p className="mt-4 text-sm text-muted">
+                By <span className="font-bold text-ink">{form.author_name || 'Unknown author'}</span>
+              </p>
+              {form.image_url && (
+                <figure className="mt-6">
+                  <img src={form.image_url} alt={form.image_caption || ''} className="w-full object-cover" />
+                  {(form.image_caption || form.image_credit) && (
+                    <figcaption className="mt-2 text-sm text-muted">
+                      {form.image_caption}
+                      {form.image_credit ? ` · ${form.image_credit}` : ''}
+                    </figcaption>
+                  )}
+                </figure>
+              )}
+              {(form.media || []).map((m, i) => (
+                <div key={i} className="mt-6">
+                  <MediaPlayer item={m} />
+                </div>
+              ))}
+              {form.body && (
+                <div
+                  className="mt-8 space-y-5 text-[18px] leading-[1.7] text-body"
+                  dangerouslySetInnerHTML={{ __html: form.body }}
+                />
+              )}
+              {form.tags?.length > 0 && (
+                <div className="mt-10 flex flex-wrap gap-2 border-t border-line pt-6">
+                  {form.tags.map((t) => (
+                    <span key={t} className="bg-wash px-2.5 py-1 text-xs font-bold text-ink">{t}</span>
+                  ))}
+                </div>
+              )}
+            </article>
           </div>
         </div>
       )}
