@@ -353,7 +353,7 @@ export default function MailPage() {
         </Button>
       </div>
 
-      <div className="flex items-stretch gap-4">
+      <div className="flex items-start gap-4">
         {/* Folder rail — matches Gmail's own menu: Inbox, Starred, Sent, Drafts, Archive, Trash.
             Collapses to width 0 when the hamburger is toggled, and slides back when requested. */}
         <div
@@ -413,8 +413,8 @@ export default function MailPage() {
 
         {/* Message list + reading pane — side by side like Gmail, and they
             grow to fill the space the folder menu frees up when it's hidden. */}
-        <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
-        <Card className="flex min-h-[600px] flex-col overflow-hidden rounded-xl">
+        <div className="grid flex-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
+        <Card className="min-h-[460px] overflow-hidden rounded-xl">
           {/* Gmail list toolbar: select-all + bulk actions once something is checked */}
           <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
             <button
@@ -478,7 +478,7 @@ export default function MailPage() {
               }
             />
           ) : (
-            <ul className="flex-1 divide-y divide-line overflow-y-auto">
+            <ul className="divide-y divide-line">
               {items.map((m) => {
                 const unread = !m.read && box === 'inbox';
                 const peerName = box === 'sent' || box === 'drafts' ? m.to_name || m.to_email || '(no recipient)' : m.from_name || m.from_email;
