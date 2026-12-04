@@ -12,6 +12,7 @@ function SettingBlock({
   note,
   settingKey,
   saved,
+  revision,
   onSaved,
   validate,
   children,
@@ -20,6 +21,7 @@ function SettingBlock({
   note?: string;
   settingKey: string;
   saved: any;
+  revision?: number;
   onSaved: (all: any) => void;
   validate?: (draft: any) => Record<string, string>;
   children: (draft: any, setDraft: (p: any) => void, fields: any, saving: boolean) => import('react').ReactNode;
@@ -37,7 +39,7 @@ function SettingBlock({
     if (Object.keys(problems).length) return;
     setSaving(true);
     try {
-      const all = await api('/api/settings', { method: 'PUT', body: { key: settingKey, value: draft } });
+      const all = await api('/api/settings', { method: 'PUT', body: { key: settingKey, value: draft, revision } });
       onSaved(all);
       setToast('Saved.');
     } catch (e) {
@@ -241,7 +243,7 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <SettingBlock title="Elections update" note="Panel on the front page during an election" settingKey="elections_update" saved={s.elections_update} onSaved={settings.setData}>
+        <SettingBlock title="Elections update" note="Panel on the front page during an election" settingKey="elections_update" saved={s.elections_update} revision={s._revisions?.elections_update} onSaved={settings.setData}>
           {(d, setD, _f, saving) => (
             <>
               <Toggle label="Show the elections update" checked={!!d.enabled} disabled={saving} onChange={(v) => setD({ enabled: v })} />
@@ -256,6 +258,7 @@ export default function SettingsPage() {
           note="Shown in the site footer and on the About page"
           settingKey="contact"
           saved={s.contact}
+          revision={s._revisions?.contact}
           onSaved={settings.setData}
           validate={(d) => {
             const f: Record<string, string> = {};
@@ -287,6 +290,7 @@ export default function SettingsPage() {
             notify_on_review: true,
             notify_on_comment: true,
           }}
+          revision={s._revisions?.email_notifications}
           onSaved={settings.setData}
           validate={(d) => {
             const f: Record<string, string> = {};
@@ -315,7 +319,7 @@ export default function SettingsPage() {
           )}
         </SettingBlock>
 
-        <SettingBlock title="Headline crawl" note="Breaking line that runs ahead of headlines" settingKey="crawl" saved={s.crawl} onSaved={settings.setData}>
+        <SettingBlock title="Headline crawl" note="Breaking line that runs ahead of headlines" settingKey="crawl" saved={s.crawl} revision={s._revisions?.crawl} onSaved={settings.setData}>
           {(d, setD, f, saving) => (
             <>
               <Input label="Breaking line" optional maxLength={140} disabled={saving} value={d.message || ''} onChange={(e) => setD({ message: e.target.value })} error={f.message} placeholder="For example: Results expected at 18:00" />
@@ -329,7 +333,7 @@ export default function SettingsPage() {
           )}
         </SettingBlock>
 
-        <SettingBlock title="Site notice" note="Banner across every page" settingKey="notice" saved={s.notice} onSaved={settings.setData}>
+        <SettingBlock title="Site notice" note="Banner across every page" settingKey="notice" saved={s.notice} revision={s._revisions?.notice} onSaved={settings.setData}>
           {(d, setD, f, saving) => (
             <>
               <Toggle label="Show the notice" checked={!!d.enabled} disabled={saving} onChange={(v) => setD({ enabled: v })} />
