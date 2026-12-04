@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { Badge, Card, CardHead, ErrorBox, PageHeader, Spinner, fmtDate, fmtNum } from '../components/ui';
+import { Badge, Button, Card, CardHead, ErrorBox, PageHeader, Spinner, fmtDate, fmtNum, useToast } from '../components/ui';
 import { NewsroomImage } from '../lib/newsroomImages';
 import type { Article } from '../lib/types';
 
@@ -12,8 +13,22 @@ type ArticleResponse = { items: Article[]; counts: Record<string, number> };
 /** Connected dashboard: show only data backed by the current newsroom APIs. */
 export default function NewsroomDashboard() {
   const { member } = useAuth();
+  const toast = useToast();
   const articles = useApi<ArticleResponse>(() => api('/api/articles'), []);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { document.title = 'Dashboard · 180news Newsroom CMS'; }, []);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await articles.reload();
+      toast('Dashboard refreshed');
+    } catch {
+      toast('Refresh failed', 'error');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   if (articles.loading && !articles.data) return <Spinner label="Loading dashboard" />;
   if (articles.error && !articles.data) return <ErrorBox message={articles.error} onRetry={() => articles.reload()} />;
@@ -63,7 +78,7 @@ export default function NewsroomDashboard() {
         <Link to="/analytics" className="text-sm font-bold text-navy hover:underline">Open traffic analytics →</Link>
         <Link to="/breaking" className="text-sm font-bold text-navy hover:underline">Manage breaking-news crawl →</Link>
       </div>
-      <button className="mt-4 rounded border border-line-strong px-3 py-2 text-sm font-bold" onClick={() => articles.reload()}>Refresh</button>
+      <Button className="mt-4" loading={refreshing} onClick={handleRefresh} icon={<RefreshCw className="h-4 w-4" />}>Refresh</Button>
     </>
   );
 }
