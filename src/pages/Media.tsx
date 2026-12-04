@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Upload, Trash2, Pencil } from 'lucide-react';
+import { Upload, Trash2, Pencil, X, Film, Headphones } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
@@ -31,6 +31,8 @@ export default function MediaPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [edit, setEdit] = useState<MediaAsset | null>(null);
   const [alt, setAlt] = useState('');
+  const [preview, setPreview] = useState<MediaAsset | null>(null);
+  const [delTarget, setDelTarget] = useState<MediaAsset | null>(null);
   const [filter, setFilter] = useState<'all' | 'image' | 'video' | 'audio'>('all');
 
   useEffect(() => {
@@ -79,14 +81,17 @@ export default function MediaPage() {
     }
   };
 
-  const remove = async (m: MediaAsset) => {
+  const confirmDelete = async () => {
+    if (!delTarget) return;
     try {
-      await api('/api/media', { method: 'DELETE', body: { id: m.id } });
+      await api('/api/media', { method: 'DELETE', body: { id: delTarget.id } });
       setToast('Removed from the library.');
       await list.reload(true);
+      if (preview?.id === delTarget.id) setPreview(null);
     } catch (e) {
       setToast(errMsg(e));
     } finally {
+      setDelTarget(null);
       setTimeout(() => setToast(null), 3000);
     }
   };
@@ -125,7 +130,13 @@ export default function MediaPage() {
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 md:grid-cols-4">
             {items.map((m) => (
               <div key={m.id} className="group border border-line bg-wash transition-colors hover:border-navy">
-                <div className="relative aspect-video w-full overflow-hidden bg-ink">
+                <button
+                  type="button"
+                  className="block w-full cursor-pointer text-left"
+                  onClick={() => setPreview(m)}
+                  aria-label={`Preview ${m.file_name}`}
+                >
+                  <div className="relative aspect-video w-full overflow-hidden bg-ink">
                   {m.kind === 'image' || m.content_type?.startsWith('image/') ? (
                     <NewsroomImage src={m.url} alt={m.alt || ''} className="h-full w-full object-cover" />
                   ) : m.kind === 'video' || m.content_type?.startsWith('video/') ? (
@@ -145,7 +156,7 @@ export default function MediaPage() {
                       type="button"
                       className="cursor-pointer rounded bg-ink/75 p-1.5 text-white hover:bg-ink"
                       aria-label="Edit description"
-                      onClick={() => { setEdit(m); setAlt(m.alt || ''); }}
+                      onClick={(e) => { e.stopPropagation(); setEdit(m); setAlt(m.alt || ''); }}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -153,12 +164,13 @@ export default function MediaPage() {
                       type="button"
                       className="cursor-pointer rounded bg-ink/75 p-1.5 text-white hover:bg-brand"
                       aria-label="Delete"
-                      onClick={() => remove(m)}
+                      onClick={(e) => { e.stopPropagation(); setDelTarget(m); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
+                </button>
                 <div className="space-y-1 p-2">
                   <p className="truncate text-xs font-bold text-ink">{m.file_name}</p>
                   <p className="text-[11px] text-muted">
@@ -179,6 +191,66 @@ export default function MediaPage() {
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setEdit(null)}>Cancel</Button>
               <Button onClick={saveAlt}>Save</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {preview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/80 p-4" onClick={() => setPreview(null)}>
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden border border-line bg-paper" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+              <h3 className="min-w-0 flex-1 truncate text-base font-extrabold text-ink">{preview.file_name}</h3>
+              <button
+                type="button"
+                className="cursor-pointer rounded p-1.5 text-muted hover:bg-wash hover:text-ink"
+                onClick={() => setPreview(null)}
+                aria-label="Close preview"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-ink p-4">
+              {(preview.kind === 'image' || preview.content_type?.startsWith('image/')) ? (
+                <img src={preview.url} alt={preview.alt || ''} className="max-h-full max-w-full object-contain" />
+              ) : (preview.kind === 'video' || preview.content_type?.startsWith('video/')) ? (
+                <video src={preview.url} controls autoPlay playsInline className="max-h-full max-w-full object-contain" />
+              ) : (
+                <div className="flex w-full max-w-xl flex-col items-center gap-4 bg-paper p-8">
+                  <Headphones className="h-12 w-12 text-navy" />
+                  <audio src={preview.url} controls autoPlay className="w-full" />
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                <span className="flex items-center gap-1 capitalize">
+                  {preview.kind === 'image' ? <Film className="h-3.5 w-3.5" /> : <Headphones className="h-3.5 w-3.5" />}
+                  {preview.kind}
+                </span>
+                {fmtSize(preview.size) && <span>{fmtSize(preview.size)}</span>}
+                {preview.width && preview.height && <span>{preview.width}×{preview.height}</span>}
+                {preview.alt && <span className="max-w-[300px] truncate">“{preview.alt}”</span>}
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => { setEdit(preview); setAlt(preview.alt || ''); }}>
+                  <Pencil className="h-3.5 w-3.5" /> Edit
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => setDelTarget(preview)}>
+                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {delTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/70 p-4">
+          <div className="w-full max-w-md border border-line bg-paper p-6">
+            <h3 className="text-lg font-extrabold">Delete this media?</h3>
+            <p className="mt-2 text-sm text-muted">“{delTarget.file_name}” will be permanently removed from the library. This cannot be undone.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDelTarget(null)}>Cancel</Button>
+              <Button variant="danger" onClick={confirmDelete}>Delete</Button>
             </div>
           </div>
         </div>
