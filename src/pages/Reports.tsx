@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity as ActivityIcon, ScrollText, BarChart3, Users,
+  Activity as ActivityIcon, ScrollText, BarChart3, Users, Megaphone,
   FileDown, Mail, Send, RefreshCw, Download,
 } from 'lucide-react';
 import { api, errMsg } from '../lib/api';
@@ -15,6 +15,7 @@ const REPORT_TYPES = [
   { id: 'audit', label: 'Audit Log', icon: ScrollText, desc: 'Complete audit trail of who did what across the CMS.' },
   { id: 'analytics', label: 'Traffic Analytics', icon: BarChart3, desc: 'Click stats, story reads, ad impressions and page visits.' },
   { id: 'subscribers', label: 'Subscribers', icon: Users, desc: 'Reader subscriptions with status, sections, and frequency.' },
+  { id: 'ads', label: 'Ads Performance', icon: Megaphone, desc: 'Ad impressions, clicks, and active ad slots across the site.' },
 ];
 
 const PERIODS = [
