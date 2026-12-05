@@ -15,7 +15,7 @@ const REPORT_TYPES = [
   { id: 'audit', label: 'Audit Log', icon: ScrollText, desc: 'Complete audit trail of who did what across the CMS.' },
   { id: 'analytics', label: 'Traffic Analytics', icon: BarChart3, desc: 'Click stats, story reads, ad impressions and page visits.' },
   { id: 'subscribers', label: 'Subscribers', icon: Users, desc: 'Reader subscriptions with status, sections, and frequency.' },
-  { id: 'ads', label: 'Ads Performance', icon: Megaphone, desc: 'Ad impressions, clicks, and active ad slots across the site.' },
+  { id: 'ads', label: 'Ads Performance', icon: Megaphone, desc: 'CPC metrics: impressions, clicks, CTR, and active ad slots.' },
 ];
 
 const PERIODS = [
@@ -239,6 +239,60 @@ tr:nth-child(even) td { background: #fafafa; }
                     <p className="mt-1"><Badge tone="published">Ready</Badge></p>
                   </li>
                 </ul>
+              </div>
+            </Card>
+          )}
+          {report.data && reportType === "ads" && report.data.summary && (
+            <Card>
+              <CardHead title="CPC Summary" note="Impressions, clicks and click-through rate" />
+              <div className="px-5 py-4">
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <li className="rounded-lg border border-line bg-paper p-3">
+                    <p className="text-[12px] font-bold text-muted uppercase">Impressions</p>
+                    <p className="mt-1 text-2xl font-extrabold text-ink">{fmtNum(report.data.summary.impressions)}</p>
+                  </li>
+                  <li className="rounded-lg border border-line bg-paper p-3">
+                    <p className="text-[12px] font-bold text-muted uppercase">Clicks</p>
+                    <p className="mt-1 text-2xl font-extrabold text-ink">{fmtNum(report.data.summary.clicks)}</p>
+                  </li>
+                  <li className="rounded-lg border border-line bg-paper p-3">
+                    <p className="text-[12px] font-bold text-muted uppercase">CTR</p>
+                    <p className="mt-1 text-2xl font-extrabold text-brand">{report.data.summary.ctr}%</p>
+                  </li>
+                  <li className="rounded-lg border border-line bg-paper p-3">
+                    <p className="text-[12px] font-bold text-muted uppercase">Active Ads</p>
+                    <p className="mt-1 text-2xl font-extrabold text-ink">{fmtNum(report.data.summary.active_ads)}</p>
+                  </li>
+                </ul>
+              </div>
+            </Card>
+          )}
+          {report.data && reportType === "ads" && report.data.ads && report.data.ads.length > 0 && (
+            <Card>
+              <CardHead title="Ad Slots" note={String(report.data.ads.length) + " configured"} />
+              <div className="overflow-x-auto">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line bg-wash">
+                      <th className="whitespace-nowrap px-4 py-2 text-left font-bold text-muted uppercase tracking-wide">Slot</th>
+                      <th className="whitespace-nowrap px-4 py-2 text-left font-bold text-muted uppercase tracking-wide">Name</th>
+                      <th className="whitespace-nowrap px-4 py-2 text-left font-bold text-muted uppercase tracking-wide">Advertiser</th>
+                      <th className="whitespace-nowrap px-4 py-2 text-left font-bold text-muted uppercase tracking-wide">Position</th>
+                      <th className="whitespace-nowrap px-4 py-2 text-left font-bold text-muted uppercase tracking-wide">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.data.ads.map((ad: any, i: number) => (
+                      <tr key={i} className="border-b border-line/50 hover:bg-wash">
+                        <td className="whitespace-nowrap px-4 py-2 text-ink">{ad.slot}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-ink">{ad.slot_name}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-ink">{ad.advertiser}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-ink">{ad.position}</td>
+                        <td className="whitespace-nowrap px-4 py-2 text-ink">{ad.enabled === "true" ? <Badge tone="published">Active</Badge> : <Badge tone="draft">Inactive</Badge>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </Card>
           )}
