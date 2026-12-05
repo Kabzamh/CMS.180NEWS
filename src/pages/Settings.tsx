@@ -58,7 +58,7 @@ function SettingBlock({
       </div>
       <div className="space-y-3">{children(draft, (p) => setDraft((d: any) => ({ ...d, ...p })), fields, saving)}</div>
       <Button className="mt-4" loading={saving} onClick={save}>Save</Button>
-      {toast && {toast && <Toast message={toast} />}}
+      {toast && <Toast message={toast} />}
     </Card>
   );
 }
@@ -204,7 +204,7 @@ function EmailAccountsCard() {
           </ul>
         )}
       </div>
-      {toast && {toast && <Toast message={toast} />}}
+      {toast && <Toast message={toast} />}
     </Card>
   );
 }
@@ -487,7 +487,7 @@ export default function SettingsPage() {
           ))}
         </ul>
       </Card>
-      {toast && {toast && <Toast message={toast} />}}
+      {toast && <Toast message={toast} />}
     </>
   );
 }
