@@ -209,6 +209,107 @@ function EmailAccountsCard() {
   );
 }
 
+interface SubscriberRow {
+  id: number;
+  email: string;
+  display_name: string | null;
+  sections: string[];
+  frequency: string;
+  status: string;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function SubscribersCard() {
+  const subs = useApi<{ subscriptions: SubscriberRow[] }>(() => api('/api/subscriptions'), []);
+  const [toast, setToast] = useState<string | null>(null);
+  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
+
+  const removeSub = async (email: string) => {
+    try {
+      await api('/api/subscriptions', { method: 'DELETE', body: { email } });
+      subs.setData((prev) => (prev ? { subscriptions: prev.subscriptions.filter((s) => s.email !== email) } : prev));
+      flash(email + ' unsubscribed.');
+    } catch (e) {
+      flash(errMsg(e));
+    }
+  };
+
+  const active = (subs.data?.subscriptions || []).filter((s) => s.status === 'active');
+  const unsubscribed = (subs.data?.subscriptions || []).filter((s) => s.status !== 'active');
+
+  return (
+    <Card className="p-5">
+      <CardHead title="Newsletter subscribers" />
+      <p className="mt-1 text-[13px] text-muted">
+        Readers who subscribed to news updates from the site.
+      </p>
+      <Toast msg={toast} />
+      <div className="mt-3">
+        {subs.loading && !subs.data ? (
+          <Spinner label="Loading subscribers" />
+        ) : subs.error ? (
+          <ErrorBox message={subs.error} onRetry={() => subs.reload()} />
+        ) : !(subs.data?.subscriptions || []).length ? (
+          <Empty title="No subscribers yet" note="Subscribing forms are live on the news site." />
+        ) : (
+          <div className="space-y-4">
+            {active.length > 0 && (
+              <div>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
+                  Active ({active.length})
+                </p>
+                <ul className="space-y-1.5">
+                  {active.map((s) => (
+                    <li key={s.id} className="flex items-center gap-2 rounded-lg border border-line bg-paper px-2.5 py-1.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[12px] font-bold text-ink">{s.email}</span>
+                          {s.display_name && <span className="text-[11px] text-muted">({s.display_name})</span>}
+                        </div>
+                        <span className="text-[11px] text-off">
+                          {s.frequency} · {(s.sections || []).length} section{(s.sections || []).length === 1 ? '' : 's'} · since {new Date(s.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeSub(s.email)}
+                        className="h-7 w-7 p-0 text-[11px] text-red-600 hover:bg-red-50"
+                        aria-label="Remove " + s.email}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {unsubscribed.length > 0 && (
+              <div>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">
+                  Unsubscribed ({unsubscribed.length})
+                </p>
+                <ul className="space-y-1.5">
+                  {unsubscribed.map((s) => (
+                    <li key={s.id} className="flex items-center gap-2 rounded-lg border border-line bg-wash px-2.5 py-1.5 opacity-60">
+                      <div className="min-w-0 flex-1">
+                        <span className="truncate text-[12px] font-bold text-ink">{s.email}</span>
+                        <span className="text-[11px] text-off"> unsubscribed · {new Date(s.updated_at).toLocaleDateString()}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const settings = useApi<any>(() => api('/api/settings'), []);
   const [toast, setToast] = useState<string | null>(null);
@@ -277,6 +378,8 @@ export default function SettingsPage() {
         </SettingBlock>
 
         <EmailAccountsCard />
+
+        <SubscribersCard />
 
         <SettingBlock
           title="Email notifications"

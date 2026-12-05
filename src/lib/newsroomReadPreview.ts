@@ -498,6 +498,17 @@ export async function newsroomReadPreview(
     if (method === 'DELETE') return rpc('newsroom_email_account_delete', { p_id: Number((payload as Record<string, unknown>).id) });
   }
 
+  // ------------------------------------------------------------- subscriptions
+  if (url.pathname === '/api/subscriptions') {
+    if (method === 'GET') return rpc('newsroom_subscriptions_list');
+    if (method === 'DELETE') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_subscription_save', {
+        p_email: String(body.email || ''), p_status: 'unsubscribe',
+      });
+    }
+  }
+
   // --------------------------------------------------------------- analytics
   if (url.pathname === '/api/dashboard') {
     const days = Number(url.searchParams.get('days')) || 7;
