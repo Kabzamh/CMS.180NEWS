@@ -277,7 +277,7 @@ function SubscribersCard() {
                         variant="ghost"
                         onClick={() => removeSub(s.email)}
                         className="h-7 w-7 p-0 text-[11px] text-red-600 hover:bg-red-50"
-                        aria-label="Remove " + s.email}
+                        aria-label={"Remove " + s.email}
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
