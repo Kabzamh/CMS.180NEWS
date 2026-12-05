@@ -28,6 +28,7 @@ import Account from './pages/Account';
 import Records from './pages/Records';
 import Interviews from './pages/Interviews';
 import Automations from './pages/Automations';
+import Reports from './pages/Reports';
 import SiteLayout from './pages/site/SiteLayout';
 import SiteHome from './pages/site/SiteHome';
 import SiteStory from './pages/site/SiteStory';
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="users" element={<Users />} />
             <Route path="account" element={<Account />} />
             <Route path="records" element={<Records />} />
+            <Route path="reports" element={<Reports />} />
           </Route>
           <Route path="*" element={<Navigate to="/site" replace />} />
         </Routes>

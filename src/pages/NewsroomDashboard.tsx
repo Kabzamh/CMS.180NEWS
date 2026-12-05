@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Badge, Button, Card, CardHead, ErrorBox, PageHeader, Spinner, fmtDate, fmtNum, useToast } from '../components/ui';
 import { NewsroomImage } from '../lib/newsroomImages';
+import { ActivityTimeline } from '../components/ActivityTimeline';
 import type { Article } from '../lib/types';
 
 type ArticleResponse = { items: Article[]; counts: Record<string, number> };
@@ -15,6 +16,7 @@ export default function NewsroomDashboard() {
   const { member } = useAuth();
   const toast = useToast();
   const articles = useApi<ArticleResponse>(() => api('/api/articles'), []);
+  const activity = useApi<{ items: any[] }>(() => api('/api/team?resource=desk&view=board'), []);
   const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { document.title = 'Dashboard · 180news Newsroom CMS'; }, []);
 
@@ -79,6 +81,11 @@ export default function NewsroomDashboard() {
           </li>)}
         </ul>}
       </Card>
+      <Card className="mt-6">
+        <CardHead title="Newsroom activity" note="Recent actions across the CMS" />
+        {activity.loading && !activity.data ? <Spinner label="Loading activity" /> : !(activity.data?.items || []).length ? <p className="px-5 py-6 text-sm text-muted">No recent activity.</p> : <ActivityTimeline events={activity.data?.items || []} />}
+      </Card>
+
       <p className="mt-4 text-sm text-muted">{import.meta.env.VITE_NEWSROOM_SCHEDULING_ENABLED === 'true' ? 'Traffic analytics and the breaking-news crawl are connected to your newsroom database. Scheduling is enabled; check scheduler health separately.' : 'Traffic analytics and the breaking-news crawl are connected to your newsroom database. Scheduled publication is currently disabled.'}</p>
       <div className="mt-2 flex flex-wrap gap-3">
         <Link to="/analytics" className="text-sm font-bold text-navy hover:underline">Open traffic analytics →</Link>

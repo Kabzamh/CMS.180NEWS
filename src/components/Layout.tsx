@@ -12,6 +12,7 @@ import {
   Home,
   Megaphone,
   BarChart3,
+  FileBarChart,
   Settings,
   UserCog,
   User,
@@ -59,6 +60,8 @@ const nav = [
       { to: '/calendar', label: 'Calendar', icon: CalendarDays },
       { to: '/automations', label: 'Automations', icon: Workflow, roles: ['owner', 'editor'] as const },
       { to: '/records', label: 'Audit log', icon: ScrollText },
+      { to: '/reports', label: 'Reports', icon: FileBarChart },
+
     ],
   },
   {
