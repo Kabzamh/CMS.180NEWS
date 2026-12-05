@@ -474,7 +474,7 @@ export default function MailPage() {
                   className="h-9 text-[13px]"
                 />
                 {newLocalPart && (
-                  <p className="text-[11px] text-off">-> {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
+                  <p className="text-[11px] text-off">{'→'} {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
                 )}
                 <div className="flex gap-1.5">
                   <Input
@@ -522,7 +522,7 @@ export default function MailPage() {
                           <span className="text-[11px] text-muted">{acc.display_name}</span>
                         )}
                         {acc.forward_to_name && (
-                          <span className="text-[11px] text-off">-> {acc.forward_to_name}</span>
+                          <span className="text-[11px] text-off">{'→'} {acc.forward_to_name}</span>
                         )}
                       </div>
                       <Button
