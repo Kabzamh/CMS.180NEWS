@@ -78,7 +78,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/notes', label: 'Notepad', icon: NotebookPen },
       { to: '/reminders', label: 'Reminders', icon: AlarmClock },
       { to: '/notifications', label: 'Notifications', icon: Bell, badge: true },
-      { to: '/interviews', label: 'Studio Mode', icon: Mic, desktopOnly: true },
+      { to: '/interviews', label: 'Interview Recorder', icon: Mic, desktopOnly: true },
       { to: '/automations', label: 'Automations', icon: Workflow, roles: EDITORS, desktopOnly: true },
       { to: '/media', label: 'Media library', icon: Images },
     ],
