@@ -11,6 +11,7 @@ import {
   PageHeader, Card, CardHead, Button, Input, TextArea, Select, Spinner, ErrorBox, Toast, Badge,
 } from '../components/ui';
 import { RichTextEditor } from '../components/RichTextEditor';
+import { StudioVuMeter } from '../components/StudioVuMeter';
 import { NewsroomImage, imageUploadsEnabled, uploadPrivateHero, pendingPrivateHeroes, checkPrivateHero, acknowledgePrivateHero } from '../lib/newsroomImages';
 import { uploadMedia, mediaUploadsEnabled } from '../lib/newsroomMedia';
 import { deviceTimeZone, parseFutureLocalTime } from '../lib/scheduleTime';
@@ -140,6 +141,8 @@ export default function ArticleEditor() {
   const [recordingElapsed, setRecordingElapsed] = useState(0);
   const [waveform, setWaveform] = useState<number[]>(() => Array(36).fill(4));
   const [playbackWaveform, setPlaybackWaveform] = useState<number[]>([]);
+  const [level, setLevel] = useState(0);
+  const [studioOn, setStudioOn] = useState(true);
   const [recordedDuration, setRecordedDuration] = useState(0);
   const [playbackTime, setPlaybackTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -147,6 +150,7 @@ export default function ArticleEditor() {
   const waveformTrackRef = useRef<HTMLDivElement>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const gateGainRef = useRef<GainNode | null>(null);
   const rafRef = useRef<number | null>(null);
   const recordStartRef = useRef(0);
   const timerRef = useRef<number | null>(null);
@@ -380,6 +384,27 @@ export default function ArticleEditor() {
       next.push(4 + (v / 255) * 36);
     }
     setWaveform(next);
+
+    // RMS level for the VU meter — smoothed so the ring glides instead of jitter.
+    const timeData = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteTimeDomainData(timeData);
+    let sum = 0;
+    for (let i = 0; i < timeData.length; i++) {
+      const v = (timeData[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / timeData.length);
+    setLevel((prev) => prev * 0.75 + rms * 0.25);
+
+    // Noise gate: hold the gain near-zero while the signal is silent so
+    // room tone and breaths never reach the recording.
+    const gate = gateGainRef.current;
+    if (gate && audioCtxRef.current) {
+      const open = rms > 0.012;
+      const target = open ? 1 : 0.04;
+      gate.gain.setTargetAtTime(target, audioCtxRef.current.currentTime, 0.05);
+    }
+
     // Peak amplitude for this frame, kept for the scrubbable waveform
     // shown after recording — the hallmark Descript "see the audio" view.
     const peak = Math.max(...Array.from(data)) / 255;
@@ -389,9 +414,59 @@ export default function ArticleEditor() {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       audioChunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+
+      // Studio voice chain: the raw mic feed is routed through a processing
+      // graph before it reaches the recorder, so the saved clip is already
+      // clean, levelled and clear — no post-processing needed.
+      //   high-pass → EQ (clarity) → compressor → analyser → destination
+      //   \-> noise gate (silence-suppression) modulates the final gain
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      let processedStream: MediaStream = stream;
+      let gateGain: GainNode | null = null;
+      let ctx: AudioContext | null = null;
+      let analyser: AnalyserNode | null = null;
+      if (AudioCtx && studioOn) {
+        ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const highPass = ctx.createBiquadFilter();
+        highPass.type = 'highpass';
+        highPass.frequency.value = 90; // strip low-end rumble/handling noise
+        const eq = ctx.createBiquadFilter();
+        eq.type = 'highshelf';
+        eq.frequency.value = 3500;
+        eq.gain.value = 4; // clarity/presence boost
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -20;
+        comp.knee.value = 24;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.12;
+        gateGain = ctx.createGain();
+        gateGain.gain.value = 1;
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(highPass);
+        highPass.connect(eq);
+        eq.connect(comp);
+        comp.connect(gateGain);
+        gateGain.connect(analyser);
+        const destination = ctx.createMediaStreamDestination();
+        gateGain.connect(destination);
+        processedStream = destination.stream;
+        audioCtxRef.current = ctx;
+        analyserRef.current = analyser;
+        gateGainRef.current = gateGain;
+      }
+
+      const recorder = new MediaRecorder(processedStream);
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
@@ -409,22 +484,13 @@ export default function ArticleEditor() {
       setActiveSpeaker('host');
       activeSpeakerRef.current = 'host';
       setRecordingElapsed(0);
+      setLevel(0);
       setPlaybackWaveform([]);
       waveformHistoryRef.current = [];
       recordStartRef.current = performance.now();
       setRecording(true);
 
-      // Live waveform via Web Audio, exactly what you see metering in
-      // Descript while an interview is being captured.
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 128;
-        source.connect(analyser);
-        audioCtxRef.current = ctx;
-        analyserRef.current = analyser;
+      if (analyser) {
         rafRef.current = requestAnimationFrame(sampleWaveform);
       }
 
@@ -472,7 +538,9 @@ export default function ArticleEditor() {
     timerRef.current = null;
     audioCtxRef.current = null;
     analyserRef.current = null;
+    gateGainRef.current = null;
     setWaveform(Array(36).fill(4));
+    setLevel(0);
     setRecordedDuration(recordingElapsed);
 
     // Resample the captured peaks into a fixed number of bars so the
@@ -1112,15 +1180,38 @@ export default function ArticleEditor() {
                       Stop
                     </Button>
                   </div>
-                  <div className="flex h-12 items-end gap-[3px]" aria-hidden>
-                    {waveform.map((h, i) => (
-                      <span
-                        key={i}
-                        className="w-full flex-1 rounded-sm bg-brand-bright transition-[height] duration-75"
-                        style={{ height: `${h}px` }}
-                      />
-                    ))}
+                  <div className="flex items-center gap-4">
+                    <StudioVuMeter level={level} active />
+                    <div className="flex-1">
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-white/50">Studio voice</span>
+                        <button
+                          type="button"
+                          onClick={() => setStudioOn((v) => !v)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide transition-colors ${
+                            studioOn ? 'bg-emerald-400/20 text-emerald-300' : 'bg-white/10 text-white/60'
+                          }`}
+                          aria-pressed={studioOn}
+                        >
+                          {studioOn ? 'On' : 'Off'}
+                        </button>
+                      </div>
+                      <div className="flex h-10 items-end gap-[3px]" aria-hidden>
+                        {waveform.map((h, i) => (
+                          <span
+                            key={i}
+                            className="w-full flex-1 rounded-sm bg-gradient-to-t from-brand-bright/40 to-brand-bright transition-[height] duration-75"
+                            style={{ height: `${h}px` }}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
+                  <p className="text-[12px] text-white/60">
+                    {studioOn
+                      ? 'Noise gate, clarity EQ and compression are applied live — the clip is studio-clean on stop.'
+                      : 'Studio processing is off. Re-enable it before recording for the cleanest clip.'}
+                  </p>
                   <div className="flex gap-2">
                     <button
                       type="button"
