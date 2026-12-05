@@ -1151,7 +1151,7 @@ export default function ArticleEditor() {
             </div>
           </Card>
 
-          {!connected && <Card>
+          <Card>
             <CardHead title="Interview recorder" note="Record an interview, tag who's speaking, and get a clickable, editable transcript — Descript-style" />
             <div className="space-y-4 p-5">
               {!recording && !recordedUrl && (
@@ -1380,7 +1380,7 @@ export default function ArticleEditor() {
                 </div>
               )}
             </div>
-          </Card>}
+          </Card>
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-6">
