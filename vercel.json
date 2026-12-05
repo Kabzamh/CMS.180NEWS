@@ -4,7 +4,7 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/((?!api/|images/).*)",
+      "source": "/((?!api/|images/|assets/).*)",
       "destination": "/index.html"
     }
   ],
