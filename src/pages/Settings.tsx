@@ -58,7 +58,7 @@ function SettingBlock({
       </div>
       <div className="space-y-3">{children(draft, (p) => setDraft((d: any) => ({ ...d, ...p })), fields, saving)}</div>
       <Button className="mt-4" loading={saving} onClick={save}>Save</Button>
-      {toast && <Toast message={toast} />}
+      {toast && {toast && <Toast message={toast} />}}
     </Card>
   );
 }
@@ -204,7 +204,7 @@ function EmailAccountsCard() {
           </ul>
         )}
       </div>
-      {toast && <Toast message={toast} />}
+      {toast && {toast && <Toast message={toast} />}}
     </Card>
   );
 }
@@ -245,7 +245,7 @@ function SubscribersCard() {
       <p className="mt-1 text-[13px] text-muted">
         Readers who subscribed to news updates from the site.
       </p>
-      <Toast message={toast} />
+      {toast && <Toast message={toast} />}
       <div className="mt-3">
         {subs.loading && !subs.data ? (
           <Spinner label="Loading subscribers" />
@@ -487,7 +487,7 @@ export default function SettingsPage() {
           ))}
         </ul>
       </Card>
-      {toast && <Toast message={toast} />}
+      {toast && {toast && <Toast message={toast} />}}
     </>
   );
 }
