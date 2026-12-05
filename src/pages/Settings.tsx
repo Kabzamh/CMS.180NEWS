@@ -245,14 +245,14 @@ function SubscribersCard() {
       <p className="mt-1 text-[13px] text-muted">
         Readers who subscribed to news updates from the site.
       </p>
-      <Toast msg={toast} />
+      <Toast message={toast} />
       <div className="mt-3">
         {subs.loading && !subs.data ? (
           <Spinner label="Loading subscribers" />
         ) : subs.error ? (
           <ErrorBox message={subs.error} onRetry={() => subs.reload()} />
         ) : !(subs.data?.subscriptions || []).length ? (
-          <Empty title="No subscribers yet" note="Subscribing forms are live on the news site." />
+          <Empty title="No subscribers yet"><p className="mt-1 text-[13px] text-muted">Subscribing forms are live on the news site.</p></Empty>
         ) : (
           <div className="space-y-4">
             {active.length > 0 && (
