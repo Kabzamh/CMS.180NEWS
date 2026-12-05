@@ -26,6 +26,7 @@ export default function AnalyticsPage() {
   const maxCat = m?.byCategory?.length ? Math.max(1, ...m.byCategory.map((b: any) => b.reads)) : 1;
   const maxPage = m?.topPages?.length ? Math.max(1, ...m.topPages.map((b: any) => b.hits)) : 1;
   const maxAd = m?.adPerformance?.length ? Math.max(1, ...m.adPerformance.map((b: any) => b.clicks)) : 1;
+  const maxArticleReads = m?.articleReads?.length ? Math.max(1, ...m.articleReads.map((b: any) => b.reads)) : 1;
 
   return (
     <>
@@ -159,7 +160,7 @@ export default function AnalyticsPage() {
             </Card>
           </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid items-start gap-6 lg:grid-cols-3">
             <Card>
               <CardHead title="Most read stories" note={`Top 10 by reads in the last ${days} days`} />
               {m.topStories.length === 0 ? (
@@ -181,6 +182,27 @@ export default function AnalyticsPage() {
                     </li>
                   ))}
                 </ol>
+              )}
+            </Card>
+            <Card>
+              <CardHead title="Article public reads" note={`Every story with reads · last ${days} days`} />
+              {!m.articleReads?.length ? (
+                <p className="px-5 py-6 text-[15px] text-muted">No story reads in this period yet.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {m.articleReads.map((b: any, i: number) => (
+                    <li key={b.id} className="flex items-center gap-4 px-5 py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/articles/${b.id}`} className="font-bold text-ink hover:text-brand">{b.headline}</Link>
+                        {b.section && <p className="mt-0.5 text-xs capitalize text-muted">{String(b.section).replace(/-/g, ' ')}</p>}
+                        <div className="mt-2 h-2 bg-wash">
+                          <div className="h-2" style={{ width: `${(b.reads / maxArticleReads) * 100}%`, backgroundColor: PALETTE[i % PALETTE.length] }} />
+                        </div>
+                      </div>
+                      <span className="font-extrabold tabular-nums text-ink">{fmtNum(b.reads)}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
             <Card>

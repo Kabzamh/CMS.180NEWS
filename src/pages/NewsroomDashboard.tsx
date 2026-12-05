@@ -48,15 +48,20 @@ export default function NewsroomDashboard() {
     { key: 'scheduled', label: 'Scheduled', to: '/articles?status=scheduled' },
     { key: 'hidden', label: 'Hidden', to: '/articles?status=hidden' },
   ];
+  const totalReads = items.reduce((sum, a) => sum + (a.views ?? 0), 0);
   return (
     <>
       <PageHeader eyebrow="Newsroom" title={`Welcome, ${(member?.name || 'Admin').split(' ')[0]}`} description="Your connected newsroom at a glance." />
       {articles.error && <p role="alert" className="mb-4 rounded border border-amber-400 bg-amber-50 p-3 text-sm">Refresh failed; the figures below may be out of date.</p>}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map(card => <Link key={card.key} to={card.to} className="rounded-xl border border-line bg-paper p-4 hover:shadow-md">
           <span className="block text-sm font-bold text-muted">{card.label}</span>
           <span className="mt-2 block text-3xl font-extrabold text-ink">{fmtNum(counts[card.key] ?? 0)}</span>
         </Link>)}
+        <Link to="/analytics" className="rounded-xl border border-line bg-paper p-4 hover:shadow-md">
+          <span className="block text-sm font-bold text-muted">Public reads</span>
+          <span className="mt-2 block text-3xl font-extrabold text-ink">{fmtNum(totalReads)}</span>
+        </Link>
       </div>
       <Card>
         <CardHead title="Recently updated" note="Stories accessible to your account" />
@@ -69,6 +74,7 @@ export default function NewsroomDashboard() {
             )}
             <Badge tone={article.status}>{article.status}</Badge>
             <Link to={`/articles/${article.id}`} className="flex-1 truncate font-bold text-ink hover:text-brand">{article.headline}</Link>
+            <span className="shrink-0 text-sm font-bold tabular-nums text-navy" title="Public reads">{fmtNum(article.views ?? 0)} reads</span>
             <span className="shrink-0 text-sm text-muted">{fmtDate(article.updated_at || article.created_at)}</span>
           </li>)}
         </ul>}
