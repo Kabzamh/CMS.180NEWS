@@ -186,7 +186,7 @@ tr:nth-child(even) td { background: #fafafa; }
             ) : report.error ? (
               <ErrorBox message={report.error} onRetry={() => report.reload()} />
             ) : !rows.length ? (
-              <Empty title="No data for this period" note={`Try a longer period or a different report type.`} />
+              <Empty title="No data for this period"><p className="px-5 py-2 text-[13px] text-muted">Try a longer period or a different report type.</p></Empty>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -246,7 +246,7 @@ tr:nth-child(even) td { background: #fafafa; }
         <Card className="h-fit">
           <CardHead title="Email this report" note="Send to yourself or a colleague" />
           <div className="space-y-3 p-5">
-            <Toast msg={toast} />
+            {toast && <Toast message={toast} />}
             <label className="block">
               <span className="text-[13px] font-bold text-muted">Recipient email</span>
               <Input

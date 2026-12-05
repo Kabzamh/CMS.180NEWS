@@ -509,6 +509,29 @@ export async function newsroomReadPreview(
     }
   }
 
+  // ----------------------------------------------------------------- reports
+  if (url.pathname === '/api/reports') {
+    if (method === 'GET') {
+      const reportType = url.searchParams.get('type') || 'activity';
+      const days = Number(url.searchParams.get('days')) || 7;
+      const since = url.searchParams.get('since');
+      return rpc('newsroom_report_generate', {
+        p_report_type: reportType,
+        p_days: days,
+        p_since: since || null,
+      });
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_report_email', {
+        p_to_email: String(body.to_email || body.email || ''),
+        p_report_type: String(body.report_type || body.type || 'activity'),
+        p_days: Number(body.days) || 7,
+        p_body: String(body.body || ''),
+      });
+    }
+  }
+
   // --------------------------------------------------------------- analytics
   if (url.pathname === '/api/dashboard') {
     const days = Number(url.searchParams.get('days')) || 7;
