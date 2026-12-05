@@ -50,7 +50,7 @@ const nav = [
       { to: '/breaking', label: 'Breaking news', icon: Zap },
       { to: '/comments', label: 'Comments', icon: MessageSquare },
       { to: '/media', label: 'Media library', icon: ImageIcon },
-      { to: '/interviews', label: 'Interview Recorder', icon: Mic },
+      { to: '/interviews', label: 'Studio Mode', icon: Mic },
       { to: '/notifications', label: 'Notifications', icon: Bell },
       { to: '/mail', label: 'Mail', icon: Mail },
       { to: '/notes', label: 'Notes', icon: StickyNote },
