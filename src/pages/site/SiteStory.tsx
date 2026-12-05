@@ -201,7 +201,7 @@ export default function SiteStory() {
 
   useEffect(() => {
     if (id) {
-      api(`/api/public?resource=viewapi(`/api/public?resource=view&id=${id}`)id=${id}`, { method: 'POST' }).catch(() => {});
+      api(`/api/public?resource=view&id=${id}`, { method: 'POST' }).catch(() => {});
     }
   }, [id]);
 
