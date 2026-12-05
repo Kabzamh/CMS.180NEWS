@@ -58,7 +58,7 @@ function SettingBlock({
       </div>
       <div className="space-y-3">{children(draft, (p) => setDraft((d: any) => ({ ...d, ...p })), fields, saving)}</div>
       <Button className="mt-4" loading={saving} onClick={save}>Save</Button>
-      {toast && <Toast message={toast} />}
+      {toast && {toast && <Toast message={toast} />}}
     </Card>
   );
 }
