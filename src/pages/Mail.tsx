@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Mail as MailIcon, Send, Inbox, PenLine, Star, Reply, Trash2, FileText, Archive,
-  Search, RefreshCw, CheckSquare, Square, X, ArchiveRestore, Undo2, ChevronLeft, Menu,
+  Search, RefreshCw, CheckSquare, Square, X, ArchiveRestore, Undo2, ChevronLeft, Menu, Plus,
 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, ApiError, errMsg } from '../lib/api';
@@ -9,6 +9,7 @@ import { useDebounced } from '../hooks/useLoad';
 import {
   Card, Button, Select, Input, Spinner, ErrorBox, Toast, Empty, fmtDate, cn, Badge,
 } from '../components/ui';
+import type { EmailAccountRow } from '../lib/types';
 
 interface MailMsg {
   id: number;
@@ -86,6 +87,14 @@ export default function MailPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const saveDraftTimer = useRef<number | null>(null);
+
+  // ---- Domain email account management ----
+  const emailAccounts = useApi<{ accounts: EmailAccountRow[]; domain: string }>(() => api('/api/email-accounts'), []);
+  const [newLocalPart, setNewLocalPart] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [emailFields, setEmailFields] = useState<Record<string, string>>({});
+  const [addingEmail, setAddingEmail] = useState(false);
+  const [busyEmailId, setBusyEmailId] = useState<number | null>(null);
 
   useEffect(() => {
     document.title = 'Mail · 180news Newsroom CMS';
@@ -306,6 +315,54 @@ export default function MailPage() {
     }
   };
 
+  // ---- Email account handlers ----
+  const emailDomain = emailAccounts.data?.domain || '180news.co.za';
+
+  const addEmailAccount = async () => {
+    setEmailFields({});
+    setAddingEmail(true);
+    try {
+      const created = await api<EmailAccountRow>('/api/email-accounts', {
+        method: 'POST',
+        body: { local_part: newLocalPart.trim(), display_name: newDisplayName.trim(), forward_to_user_id: null },
+      });
+      emailAccounts.setData((prev) => (prev ? { ...prev, accounts: [...prev.accounts, created] } : prev));
+      flash('' + newLocalPart.trim() + '@' + emailDomain + ' created.');
+      setNewLocalPart('');
+      setNewDisplayName('');
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setEmailFields(e.fields);
+      flash(errMsg(e));
+    } finally {
+      setAddingEmail(false);
+    }
+  };
+
+  const toggleEmailActive = async (acc: EmailAccountRow) => {
+    setBusyEmailId(acc.id);
+    try {
+      const updated = await api<EmailAccountRow>('/api/email-accounts', { method: 'PUT', body: { id: acc.id, active: !acc.active } });
+      emailAccounts.setData((prev) => (prev ? { ...prev, accounts: prev.accounts.map((a) => (a.id === acc.id ? updated : a)) } : prev));
+    } catch (e) {
+      flash(errMsg(e));
+    } finally {
+      setBusyEmailId(null);
+    }
+  };
+
+  const removeEmailAccount = async (acc: EmailAccountRow) => {
+    setBusyEmailId(acc.id);
+    try {
+      await api('/api/email-accounts', { method: 'DELETE', body: { id: acc.id } });
+      emailAccounts.setData((prev) => (prev ? { ...prev, accounts: prev.accounts.filter((a) => a.id !== acc.id) } : prev));
+      flash('' + acc.email + ' removed.');
+    } catch (e) {
+      flash(errMsg(e));
+    } finally {
+      setBusyEmailId(null);
+    }
+  };
+
   const reply = () => {
     if (!selected) return;
     openCompose({
@@ -396,6 +453,102 @@ export default function MailPage() {
                 })}
               </ul>
             </Card>
+
+            {/* Domain email accounts */}
+            <div className="mt-4 px-1">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                  Domain email @ {emailDomain}
+                </p>
+                <span className="text-[11px] text-off">
+                  {(emailAccounts.data?.accounts || []).length} account{(emailAccounts.data?.accounts || []).length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-line bg-wash p-2.5">
+                <Input
+                  placeholder="e.g. sport"
+                  value={newLocalPart}
+                  onChange={(e) => setNewLocalPart(e.target.value)}
+                  error={emailFields.local_part}
+                  className="h-9 text-[13px]"
+                />
+                {newLocalPart && (
+                  <p className="text-[11px] text-off">-> {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
+                )}
+                <div className="flex gap-1.5">
+                  <Input
+                    placeholder="Display name"
+                    value={newDisplayName}
+                    onChange={(e) => setNewDisplayName(e.target.value)}
+                    error={emailFields.display_name}
+                    className="h-9 text-[13px]"
+                  />
+                  <Button
+                    size="sm"
+                    icon={<Plus className="h-3.5 w-3.5" />}
+                    loading={addingEmail}
+                    onClick={addEmailAccount}
+                    disabled={!newLocalPart.trim()}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+
+              {emailAccounts.loading && !emailAccounts.data ? (
+                <Spinner label="Loading accounts" />
+              ) : emailAccounts.error ? (
+                <ErrorBox message={emailAccounts.error} onRetry={() => emailAccounts.reload()} />
+              ) : !(emailAccounts.data?.accounts || []).length ? (
+                <p className="mt-2 text-[12px] text-off">
+                  No domain emails yet. Add one above to create a mailbox on @{emailDomain}.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {(emailAccounts.data?.accounts || []).map((acc) => (
+                    <li
+                      key={acc.id}
+                      className="flex items-center gap-2 rounded-lg border border-line bg-paper px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[12px] font-bold text-ink">{acc.email}</span>
+                          <Badge tone={acc.active ? 'published' : 'wash'}>
+                            {acc.active ? 'Active' : 'Paused'}
+                          </Badge>
+                        </div>
+                        {acc.display_name && (
+                          <span className="text-[11px] text-muted">{acc.display_name}</span>
+                        )}
+                        {acc.forward_to_name && (
+                          <span className="text-[11px] text-off">-> {acc.forward_to_name}</span>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyEmailId === acc.id}
+                        onClick={() => toggleEmailActive(acc)}
+                        className="h-7 px-2 text-[11px]"
+                      >
+                        {acc.active ? 'Pause' : 'Resume'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busyEmailId === acc.id}
+                        onClick={() => removeEmailAccount(acc)}
+                        className="h-7 w-7 p-0 text-[11px] text-red-600 hover:bg-red-50"
+                        aria-label={"Delete " + acc.email}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
 
