@@ -18,9 +18,6 @@ export class ApiError extends Error {
 // DEFINER RPC that enforces the newsroom role model (owner / editor / writer),
 // so the RPC — not the client — is the permission boundary.
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  if (import.meta.env.VITE_NEWSROOM_SYNC_PREVIEW !== 'true') {
-    throw new ApiError('Newsroom connection is not configured. No data was changed.', 503);
-  }
   const result = await newsroomReadPreview(opts.method ?? 'GET', path, opts.body);
   if (result.status < 200 || result.status >= 300) {
     const body = (result.body ?? {}) as { error?: string };
