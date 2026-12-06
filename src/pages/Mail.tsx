@@ -88,6 +88,8 @@ export default function MailPage() {
   const [showCcSuggest, setShowCcSuggest] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const toSuggestRef = useRef<HTMLDivElement>(null);
   const ccSuggestRef = useRef<HTMLDivElement>(null);
   const [subject, setSubject] = useState('');
@@ -376,16 +378,53 @@ export default function MailPage() {
         setSyncMsg(result.account.error);
       } else {
         setSyncMsg(`Mail synced. ${result.imported} new message(s).`);
+        setConnected(true);
       }
       window.dispatchEvent(new Event('mail-changed'));
       await list.reload(true);
       await emailAccounts.reload(true);
     } catch (err) {
       setSyncMsg('Sync failed: ' + (err instanceof Error ? err.message : String(err)));
+      setConnected(false);
     } finally {
       setSyncing(false);
     }
+    setLastSyncAt(new Date().toLocaleTimeString());
   };
+
+  // ---- Connection health check ----
+  const checkConnection = async () => {
+    try {
+      // Check if we have active email accounts
+      const accounts = await api<{ accounts: Array<{ active: boolean }>; domain: string }>('/api/email-accounts');
+      const hasActive = (accounts.accounts || []).some((a) => a.active);
+      if (hasActive) {
+        // Try a quick sync to verify the connection works
+        const result = await api<{ ok: boolean; skipped: boolean; account?: { connected: boolean; error?: string | null } }>(
+          '/api/mail',
+          { method: 'POST', body: { sync: true } }
+        );
+        if (result.skipped) {
+          setConnected(false);
+        } else if (result.account?.error) {
+          setConnected(false);
+        } else {
+          setConnected(true);
+        }
+      } else {
+        setConnected(false);
+      }
+    } catch {
+      setConnected(false);
+    }
+  };
+
+  // Initial connection check + periodic health check every 30 seconds
+  useEffect(() => {
+    checkConnection();
+    const interval = window.setInterval(checkConnection, 30000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   // ---- Email account handlers ----
   const emailDomain = emailAccounts.data?.domain || '180news.co.za';
@@ -495,6 +534,20 @@ export default function MailPage() {
           <Button variant="outline" className="h-11 shrink-0 px-5" icon={<RefreshCw className="h-4 w-4" />} onClick={handleSync} loading={syncing}>
             Sync
           </Button>
+          <div className="flex items-center gap-2" title={connected ? 'Connected & synced' : 'Not connected'}>
+            <span className="text-xs font-medium text-muted">
+              {connected ? 'Connected' : 'Disconnected'}
+            </span>
+            <span
+              className={
+                'inline-block h-3 w-3 rounded-full ' +
+                (connected
+                  ? 'bg-emerald-500 animate-pulse shadow-[0_0_8px_2px_rgba(16,185,129,0.5)]'
+                  : 'bg-red-500 shadow-[0_0_6px_2px_rgba(239,68,68,0.4)]'
+              )
+            }
+          />
+          </div>
         </div>
       </div>
 
