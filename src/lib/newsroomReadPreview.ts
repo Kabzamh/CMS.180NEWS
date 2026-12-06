@@ -109,6 +109,7 @@ export async function newsroomReadPreview(
         p_to_name: body.to_name ?? null,
         p_subject: body.subject ?? null,
         p_body: body.body ?? null,
+        p_cc_email: body.cc_email ?? null,
         p_draft: body.draft === true,
         p_draft_id: body.draft_id ? Number(body.draft_id) : null,
         p_starred: null,
@@ -122,7 +123,7 @@ export async function newsroomReadPreview(
       if (Array.isArray(body.ids)) {
         return rpc('newsroom_mail_save', {
           p_id: null, p_to_email: null, p_to_name: null, p_subject: null, p_body: null,
-          p_draft: null, p_draft_id: null, p_starred: body.starred ?? null, p_read: body.read ?? null,
+          p_cc_email: null, p_draft: null, p_draft_id: null, p_starred: body.starred ?? null, p_read: body.read ?? null,
           p_archived: body.archived === true, p_deleted: body.deleted === true,
           p_ids: (body.ids as number[]).map(Number),
         });
@@ -133,6 +134,7 @@ export async function newsroomReadPreview(
         p_to_name: body.to_name ?? null,
         p_subject: body.subject ?? null,
         p_body: body.body ?? null,
+        p_cc_email: body.cc_email ?? null,
         p_draft: body.draft === true,
         p_draft_id: body.draft_id ? Number(body.draft_id) : null,
         p_starred: body.starred ?? null,

@@ -19,6 +19,7 @@ interface MailMsg {
   from_email: string;
   to_name: string;
   to_email: string;
+  cc_email: string;
   subject: string;
   body: string;
   read: boolean;
@@ -134,8 +135,9 @@ export default function MailPage() {
 
   const refresh = () => list.reload(true);
 
-  const openCompose = (prefill?: { to?: string; subject?: string; body?: string; draftId?: number }) => {
+  const openCompose = (prefill?: { to?: string; subject?: string; body?: string; draftId?: number; cc?: string }) => {
     setToEmail(prefill?.to || '');
+    setCcEmail(prefill?.cc || '');
     setSubject(prefill?.subject || '');
     setBody(prefill?.body || '');
     setDraftId(prefill?.draftId ?? null);
@@ -439,6 +441,17 @@ export default function MailPage() {
       to: box === 'sent' ? selected.to_email : selected.from_email,
       subject: selected.subject.startsWith('Re:') ? selected.subject : `Re: ${selected.subject}`,
       body: `\n\n—\nOn ${fmtDate(selected.created_at)}, ${selected.from_name} wrote:\n${selected.body}`,
+    });
+  };
+
+  const replyAll = () => {
+    if (!selected) return;
+    const ccParts = [selected.cc_email, selected.from_email].filter(Boolean);
+    openCompose({
+      to: box === 'sent' ? selected.to_email : selected.from_email,
+      subject: selected.subject.startsWith('Re:') ? selected.subject : `Re: ${selected.subject}`,
+      body: `\n\n—\nOn ${fmtDate(selected.created_at)}, ${selected.from_name} wrote:\n${selected.body}`,
+      cc: ccParts.join(', '),
     });
   };
 
@@ -946,11 +959,20 @@ export default function MailPage() {
                       {selected.to_name || selected.to_email}
                     </a>
                   </p>
+                  {selected.cc_email && (
+                    <p className="text-[16px] text-muted">
+                      cc{' '}
+                      <a className="text-navy hover:underline" href={`mailto:${selected.cc_email}`}>
+                        {selected.cc_email}
+                      </a>
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="mt-8 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-body">{selected.body}</div>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button variant="outline" icon={<Reply className="h-4 w-4" />} onClick={reply} className="h-10 px-5">Reply</Button>
+                <Button variant="outline" icon={<Undo2 className="h-4 w-4" />} onClick={replyAll} className="h-10 px-5">Reply All</Button>
                 <Button variant="outline" icon={<Undo2 className="h-4 w-4" />} onClick={() => setSelectedId(null)} className="h-10 px-5">Close</Button>
               </div>
             </Card>
