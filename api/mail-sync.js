@@ -1,10 +1,10 @@
 /**
- * Mail sync: full IMAP sync done directly from Vercel (Node.js).
+ * Mail sync: full IMAP sync done directly from Vercel (Node.js ES module).
  * Fetches unseen emails from imap.180news.co.za and stores them
  * in Supabase. Bypasses Supabase edge functions entirely to avoid
  * CORS and cross-region latency issues.
  */
-const tls = require('tls');
+import tls from 'tls';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -137,7 +137,6 @@ function imapFetch(user, pass, steps) {
       socket.write(item.tag + ' ' + item.cmd + '\r\n');
     }
 
-    // Wait for greeting
     const waitGreeting = () => new Promise((resolve) => {
       const onData = (chunk) => {
         if (chunk.toString('utf-8').includes('\r\n')) {
@@ -203,7 +202,7 @@ async function supabaseFetch(path, opts = {}) {
   return data;
 }
 
-module.exports = async function handler(req) {
+export default async function handler(req) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
   try {
@@ -312,4 +311,4 @@ module.exports = async function handler(req) {
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, error: e.message || String(e) }), { status: 500, headers: CORS });
   }
-};
+}
