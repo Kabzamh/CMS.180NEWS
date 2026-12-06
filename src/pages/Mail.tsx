@@ -162,9 +162,9 @@ export default function MailPage() {
     saveDraftTimer.current = window.setTimeout(async () => {
       try {
         if (draftId) {
-          await api('/api/team?resource=mail', { method: 'PUT', body: { id: draftId, to_email: toEmail, cc_email: ccEmail, subject, body } });
+          await api('/api/mail', { method: 'PUT', body: { id: draftId, to_email: toEmail, cc_email: ccEmail, subject, body } });
         } else {
-          const row = await api<MailMsg>('/api/team?resource=mail', { method: 'POST', body: { draft: true, to_email: toEmail, cc_email: ccEmail, subject, body } });
+          const row = await api<MailMsg>('/api/mail', { method: 'POST', body: { draft: true, to_email: toEmail, cc_email: ccEmail, subject, body } });
           setDraftId(row.id);
         }
         if (box === 'drafts') list.reload(true);
@@ -218,7 +218,7 @@ export default function MailPage() {
     setBusy(true);
     setFields({});
     try {
-      await api('/api/team?resource=mail', { method: 'POST', body: { to_email: toEmail, cc_email: ccEmail, subject, body, draft_id: draftId } });
+      await api('/api/mail', { method: 'POST', body: { to_email: toEmail, cc_email: ccEmail, subject, body, draft_id: draftId } });
       flash('Message sent.');
       closeCompose();
       setToEmail('');
@@ -238,7 +238,7 @@ export default function MailPage() {
   const discardDraft = async () => {
     if (draftId) {
       try {
-        await api('/api/team?resource=mail', { method: 'DELETE', body: { id: draftId } });
+        await api('/api/mail', { method: 'DELETE', body: { id: draftId } });
       } catch {
         /* ignore */
       }
@@ -256,7 +256,7 @@ export default function MailPage() {
     setCompose(false);
     if (!m.read && box === 'inbox') {
       try {
-        await api('/api/team?resource=mail', { method: 'PUT', body: { id: m.id, read: true } });
+        await api('/api/mail', { method: 'PUT', body: { id: m.id, read: true } });
         window.dispatchEvent(new Event('mail-changed'));
         await list.reload(true);
       } catch {
@@ -268,7 +268,7 @@ export default function MailPage() {
   const toggleStar = async (m: MailMsg, e?: React.MouseEvent) => {
     e?.stopPropagation();
     try {
-      await api('/api/team?resource=mail', { method: 'PUT', body: { id: m.id, starred: !m.starred } });
+      await api('/api/mail', { method: 'PUT', body: { id: m.id, starred: !m.starred } });
       await list.reload(true);
     } catch (err) {
       flash(errMsg(err));
@@ -296,7 +296,7 @@ export default function MailPage() {
     const ids = bulkIds();
     if (!ids.length) return;
     try {
-      await api('/api/team?resource=mail', { method: 'PUT', body: { ids, archived: true } });
+      await api('/api/mail', { method: 'PUT', body: { ids, archived: true } });
       flash(ids.length > 1 ? `${ids.length} conversations archived.` : 'Archived.');
       setChecked(new Set());
       setSelectedId(null);
@@ -311,7 +311,7 @@ export default function MailPage() {
     const ids = bulkIds();
     if (!ids.length) return;
     try {
-      await api('/api/team?resource=mail', { method: 'PUT', body: { ids, deleted: true } });
+      await api('/api/mail', { method: 'PUT', body: { ids, deleted: true } });
       flash(ids.length > 1 ? `${ids.length} conversations moved to Trash.` : 'Moved to Trash.');
       setChecked(new Set());
       setSelectedId(null);
@@ -326,7 +326,7 @@ export default function MailPage() {
     const ids = bulkIds();
     if (!ids.length) return;
     try {
-      await api('/api/team?resource=mail', { method: 'PUT', body: { ids, deleted: false, archived: false } });
+      await api('/api/mail', { method: 'PUT', body: { ids, deleted: false, archived: false } });
       flash(ids.length > 1 ? `${ids.length} conversations restored.` : 'Restored to Inbox.');
       setChecked(new Set());
       setSelectedId(null);
@@ -341,7 +341,7 @@ export default function MailPage() {
     const ids = bulkIds();
     if (!ids.length) return;
     try {
-      await api('/api/team?resource=mail', { method: 'DELETE', body: { ids } });
+      await api('/api/mail', { method: 'DELETE', body: { ids } });
       flash(ids.length > 1 ? `${ids.length} conversations deleted forever.` : 'Deleted forever.');
       setChecked(new Set());
       setSelectedId(null);
@@ -355,7 +355,7 @@ export default function MailPage() {
     const ids = bulkIds();
     if (!ids.length) return;
     try {
-      await api('/api/team?resource=mail', { method: 'PUT', body: { ids, read } });
+      await api('/api/mail', { method: 'PUT', body: { ids, read } });
       window.dispatchEvent(new Event('mail-changed'));
       await list.reload(true);
     } catch (err) {
@@ -401,8 +401,8 @@ export default function MailPage() {
       if (hasActive) {
         // Try a quick sync to verify the connection works
         const result = await api<{ ok: boolean; skipped: boolean; account?: { connected: boolean; error?: string | null } }>(
-          '/api/team?resource=mail',
-          { method: 'POST', body: { action: 'sync' } }
+          '/api/mail',
+          { method: 'POST', body: { sync: true } }
         );
         if (result.skipped) {
           setConnected(false);
