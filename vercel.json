@@ -32,6 +32,8 @@
     }
   ],
   "functions": {
-    "timeout": 60
+    "api/mail-sync.js": {
+      "maxDuration": 120
+    }
   }
 }
