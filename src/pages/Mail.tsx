@@ -196,11 +196,12 @@ export default function MailPage() {
       const files = Array.from(input.files || []);
       if (!files.length) return;
       try {
-        const result = await uploadAttachment(files, (pct) => {
-          // could show progress; keep simple for now
-        });
-        const attList = result.map((a) => `📎 ${a.name} (${(a.size / 1024).toFixed(0)} KB)`).join('\n');
-        setBody((prev) => (prev ? prev + '\n\n' + attList : attList));
+        const attList: string[] = [];
+        for (const file of files) {
+          const result = await uploadAttachment(file);
+          attList.push(`📎 ${result.name} (${(result.size / 1024).toFixed(0)} KB)`);
+        }
+        setBody((prev) => (prev ? prev + '\n\n' + attList.join('\n') : attList.join('\n')));
       } catch (err) {
         flash('Attachment failed: ' + (err instanceof Error ? err.message : String(err)));
       }
