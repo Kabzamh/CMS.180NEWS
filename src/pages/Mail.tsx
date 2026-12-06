@@ -471,11 +471,11 @@ export default function MailPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search mail"
-              className="h-11 w-full rounded-full border border-transparent bg-wash pr-4 pl-10 text-[15px] text-ink outline-none focus:border-navy focus:bg-paper focus:ring-2 focus:ring-navy/15"
+              className="h-12 w-full rounded-full border border-transparent bg-wash pr-5 pl-11 text-[16px] text-ink outline-none focus:border-navy focus:bg-paper focus:ring-2 focus:ring-navy/15"
             />
           </div>
         </div>
-        <Button variant="outline" className="h-10 shrink-0" icon={<RefreshCw className="h-4 w-4" />} onClick={refresh}>
+        <Button variant="outline" className="h-11 shrink-0 px-5" icon={<RefreshCw className="h-4 w-4" />} onClick={refresh}>
           Refresh
         </Button>
           <Button
@@ -483,6 +483,7 @@ export default function MailPage() {
             icon={<RefreshCw className="h-4 w-4" />}
             onClick={handleSync}
             loading={syncing}
+            className="h-11 px-5"
           >
             Sync
           </Button>
@@ -494,16 +495,17 @@ export default function MailPage() {
         <div
           className={cn(
             'shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-in-out',
-            foldersOpen ? 'w-[200px] opacity-100' : 'w-0 opacity-0'
+            'w-[260px] opacity-100 lg:w-[260px] lg:opacity-100',
+            foldersOpen ? 'w-[260px] opacity-100' : 'w-0 opacity-0'
           )}
         >
-          <div className="w-[200px]">
+          <div className="w-[260px]">
             <button
               type="button"
               onClick={() => openCompose()}
-              className="mb-3 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand text-[15px] font-bold text-white shadow-md transition-shadow hover:shadow-lg"
+              className="mb-4 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-bold text-white shadow-lg transition-shadow hover:shadow-xl"
             >
-              <PenLine className="h-4 w-4" /> Compose
+              <PenLine className="h-5 w-5" /> Compose
             </button>
             <Card className="h-fit overflow-hidden rounded-xl p-1.5">
               <ul className="space-y-0.5">
@@ -516,11 +518,11 @@ export default function MailPage() {
                         type="button"
                         onClick={() => setBox(f.id)}
                         className={cn(
-                          'flex w-full cursor-pointer items-center gap-3 rounded-r-full px-3 py-2 text-left text-[14px] font-medium whitespace-nowrap',
+                          'flex w-full cursor-pointer items-center gap-3 rounded-r-full px-4 py-3 text-left text-[15px] font-medium whitespace-nowrap',
                           isActive ? 'bg-brand-tint font-bold text-brand' : 'text-body hover:bg-wash'
                         )}
                       >
-                        <Icon className={cn('h-[18px] w-[18px] shrink-0', isActive && 'fill-current')} strokeWidth={isActive ? 0 : 2} />
+                        <Icon className={cn('h-5 w-5 shrink-0', isActive && 'fill-current')} strokeWidth={isActive ? 0 : 2} />
                         <span className="flex-1">{f.label}</span>
                         {f.id === 'inbox' && unreadInboxCount > 0 && (
                           <span className="text-[12px] font-bold text-ink">{unreadInboxCount}</span>
@@ -552,7 +554,7 @@ export default function MailPage() {
                   value={newLocalPart}
                   onChange={(e) => setNewLocalPart(e.target.value)}
                   error={emailFields.local_part}
-                  className="h-9 text-[13px]"
+                  className="h-11 text-[14px]"
                 />
                 {newLocalPart && (
                   <p className="text-[11px] text-off">{'→'} {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
@@ -563,7 +565,7 @@ export default function MailPage() {
                     value={newDisplayName}
                     onChange={(e) => setNewDisplayName(e.target.value)}
                     error={emailFields.display_name}
-                    className="h-9 text-[13px]"
+                    className="h-11 text-[14px]"
                   />
                   <Button
                     size="sm"
@@ -652,17 +654,17 @@ export default function MailPage() {
 
         {/* Message list + reading pane — side by side like Gmail, and they
             grow to fill the space the folder menu frees up when it's hidden. */}
-        <div className="grid flex-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Card className="min-h-[460px] overflow-hidden rounded-xl">
+        <div className="grid flex-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <Card className="min-h-[600px] overflow-hidden rounded-xl">
           {/* Gmail list toolbar: select-all + bulk actions once something is checked */}
-          <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
+          <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
             <button
               type="button"
               onClick={toggleCheckAll}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink"
               aria-label={allChecked ? 'Deselect all' : 'Select all'}
             >
-              {allChecked ? <CheckSquare className="h-[18px] w-[18px] text-navy" /> : <Square className="h-[18px] w-[18px]" />}
+              {allChecked ? <CheckSquare className="h-5 w-5 text-navy" /> : <Square className="h-5 w-5" />}
             </button>
             {checked.size > 0 ? (
               <>
@@ -727,7 +729,7 @@ export default function MailPage() {
                     <div
                       onClick={() => openMsg(m)}
                       className={cn(
-                        'flex w-full cursor-pointer items-start gap-1 px-3 py-3 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]',
+                        'flex w-full cursor-pointer items-start gap-2 px-4 py-3.5 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgba(60,64,67,.3)]',
                         selectedId === m.id && 'bg-navy-tint/40',
                         unread && !isChecked && 'bg-navy-tint/15'
                       )}
@@ -735,33 +737,33 @@ export default function MailPage() {
                       <button
                         type="button"
                         onClick={(e) => toggleCheck(m.id, e)}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-off hover:text-ink"
+                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-off hover:text-ink"
                         aria-label="Select"
                       >
-                        {isChecked ? <CheckSquare className="h-4 w-4 text-navy" /> : <Square className="h-4 w-4" />}
+                        {isChecked ? <CheckSquare className="h-5 w-5 text-navy" /> : <Square className="h-5 w-5" />}
                       </button>
                       {!m.draft && (
                         <button
                           type="button"
                           aria-label={m.starred ? 'Unstar' : 'Star'}
                           onClick={(e) => toggleStar(m, e)}
-                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-off hover:text-amber-500"
+                          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-off hover:text-amber-500"
                         >
-                          <Star className={cn('h-4 w-4', m.starred && 'fill-amber-400 text-amber-500')} />
+                          <Star className={cn('h-5 w-5', m.starred && 'fill-amber-400 text-amber-500')} />
                         </button>
                       )}
                       <Avatar name={peerName} />
                       <div className="ml-2 min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className={cn('truncate text-[14px]', unread ? 'font-bold text-ink' : 'text-body')}>{peerName}</span>
-                          <span className="shrink-0 text-xs text-off">{fmtDate(m.updated_at || m.created_at)}</span>
+                          <span className={cn('truncate text-[15px]', unread ? 'font-bold text-ink' : 'text-body')}>{peerName}</span>
+                          <span className="shrink-0 text-[13px] text-off">{fmtDate(m.updated_at || m.created_at)}</span>
                         </div>
-                        <p className={cn('truncate text-[14px]', unread ? 'font-bold text-ink' : 'text-body')}>
+                        <p className={cn('truncate text-[15px]', unread ? 'font-bold text-ink' : 'text-body')}>
                           {m.draft && <span className="text-brand">Draft · </span>}
                           {m.subject || '(no subject)'}
                           <span className="font-normal text-muted"> — {m.body.replace(/\s+/g, ' ').slice(0, 120)}</span>
                         </p>
-                        <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">{m.body.replace(/\s+/g, ' ')}</p>
+                        <p className="mt-1 line-clamp-2 text-[14px] leading-snug text-muted">{m.body.replace(/\s+/g, ' ')}</p>
                       </div>
                     </div>
                   </li>
@@ -774,11 +776,12 @@ export default function MailPage() {
         {/* Reading pane / compose */}
         <div className="space-y-4">
           {compose && (
-            <Card className="overflow-hidden rounded-xl p-0">
-              <div className="flex items-center justify-between bg-navy-deep px-4 py-2.5 text-white">
-                <h2 className="text-sm font-bold">New Message</h2>
+            <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[8vh] overflow-y-auto">
+            <Card className="w-full max-w-2xl overflow-hidden rounded-2xl p-0 shadow-2xl">
+              <div className="sticky top-0 flex items-center justify-between bg-navy-deep px-5 py-3 text-white">
+                <h2 className="text-base font-bold">New Message</h2>
                 <button type="button" onClick={discardDraft} className="cursor-pointer text-white/80 hover:text-white" aria-label="Discard draft">
-                  <X className="h-4 w-4" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
               <form onSubmit={send} className="space-y-0" noValidate>
@@ -789,7 +792,7 @@ export default function MailPage() {
                     onChange={(e) => { setToEmail(e.target.value); setShowToSuggest(true); }}
                     onFocus={() => setShowToSuggest(true)}
                     placeholder="To"
-                    className="h-11 w-full border-0 bg-transparent px-0 text-[14.5px] text-ink outline-none placeholder:text-off"
+                    className="h-12 w-full border-0 bg-transparent px-0 text-[15px] text-ink outline-none placeholder:text-off"
                     autoComplete="off"
                   />
                   {showToSuggest && toEmail.trim() && (
@@ -821,7 +824,7 @@ export default function MailPage() {
                     onChange={(e) => { setCcEmail(e.target.value); setShowCcSuggest(true); }}
                     onFocus={() => setShowCcSuggest(true)}
                     placeholder="Cc"
-                    className="h-11 w-full border-0 bg-transparent px-0 text-[14.5px] text-ink outline-none placeholder:text-off"
+                    className="h-12 w-full border-0 bg-transparent px-0 text-[15px] text-ink outline-none placeholder:text-off"
                     autoComplete="off"
                   />
                   {showCcSuggest && ccEmail.trim() && (
@@ -851,7 +854,7 @@ export default function MailPage() {
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="Subject"
-                    className="h-11 w-full border-0 bg-transparent px-0 text-[14.5px] font-bold text-ink outline-none placeholder:text-off placeholder:font-normal"
+                    className="h-12 w-full border-0 bg-transparent px-0 text-[15px] font-bold text-ink outline-none placeholder:text-off placeholder:font-normal"
                   />
                   {fields.subject && <p className="pb-1.5 text-xs font-bold text-brand">{fields.subject}</p>}
                 </div>
@@ -859,11 +862,11 @@ export default function MailPage() {
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="Compose email"
-                  rows={14}
-                  className="w-full resize-none border-0 bg-transparent px-4 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-off"
+                  rows={18}
+                  className="w-full resize-none border-0 bg-transparent px-5 py-4 text-[16px] leading-relaxed text-ink outline-none placeholder:text-off"
                 />
                 {fields.body && <p className="px-4 pb-2 text-xs font-bold text-brand">{fields.body}</p>}
-                <div className="flex items-center gap-2 border-t border-line bg-wash px-4 py-3">
+                <div className="flex items-center gap-2 border-t border-line bg-wash px-5 py-3.5">
                   <Button
                     type="button"
                     variant="outline"
@@ -871,16 +874,17 @@ export default function MailPage() {
                     onClick={handleAttachment}
                     disabled={busy}
                     title="Attach file (max 20 MB, up to 5 files)"
+                    className="h-10"
                   >
                     Attach
                   </Button>
-                  <Button type="submit" loading={busy} icon={<Send className="h-4 w-4" />}>
+                  <Button type="submit" loading={busy} icon={<Send className="h-4 w-4" />} className="h-10 px-6">
                     Send
                   </Button>
                   <button
                     type="button"
                     onClick={discardDraft}
-                    className="ml-auto flex h-9 w-9 cursor-pointer items-center justify-center text-off hover:bg-line hover:text-brand"
+                    className="ml-auto flex h-10 w-10 cursor-pointer items-center justify-center text-off hover:bg-line hover:text-brand"
                     aria-label="Discard draft"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -888,11 +892,13 @@ export default function MailPage() {
                 </div>
               </form>
             </Card>
+            </div>
           )}
 
           {selected && !compose && (
-            <Card className="rounded-xl p-6">
-              <div className="mb-3 flex flex-wrap items-center gap-1">
+            <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[6vh] overflow-y-auto">
+            <Card className="w-full max-w-3xl rounded-2xl p-8 shadow-2xl">
+              <div className="mb-5 flex flex-wrap items-center gap-1.5">
                 <button type="button" onClick={() => setSelectedId(null)} className="mr-1 flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink lg:hidden" aria-label="Back">
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -927,14 +933,14 @@ export default function MailPage() {
               <div className="flex items-start gap-4">
                 <Avatar name={box === 'sent' ? selected.to_name || selected.to_email : selected.from_name || selected.from_email} />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-bold text-ink">{selected.subject || '(no subject)'}</h2>
-                  <p className="mt-2 text-[15px] text-muted">
+                  <h2 className="text-3xl font-bold text-ink">{selected.subject || '(no subject)'}</h2>
+                  <p className="mt-3 text-[16px] text-muted">
                     <span className="font-bold text-ink">{selected.from_name}</span>{' '}
                     <a className="text-navy hover:underline" href={`mailto:${selected.from_email}`}>
                       &lt;{selected.from_email}&gt;
                     </a>
                   </p>
-                  <p className="text-[15px] text-muted">
+                  <p className="text-[16px] text-muted">
                     to{' '}
                     <a className="text-navy hover:underline" href={`mailto:${selected.to_email}`}>
                       {selected.to_name || selected.to_email}
@@ -942,12 +948,13 @@ export default function MailPage() {
                   </p>
                 </div>
               </div>
-              <div className="mt-6 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-body">{selected.body}</div>
-              <div className="mt-8 flex flex-wrap gap-2">
-                <Button variant="outline" icon={<Reply className="h-4 w-4" />} onClick={reply}>Reply</Button>
-                <Button variant="outline" icon={<Undo2 className="h-4 w-4" />} onClick={() => setSelectedId(null)}>Close</Button>
+              <div className="mt-8 whitespace-pre-wrap break-words text-[16px] leading-relaxed text-body">{selected.body}</div>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button variant="outline" icon={<Reply className="h-4 w-4" />} onClick={reply} className="h-10 px-5">Reply</Button>
+                <Button variant="outline" icon={<Undo2 className="h-4 w-4" />} onClick={() => setSelectedId(null)} className="h-10 px-5">Close</Button>
               </div>
             </Card>
+            </div>
           )}
 
         </div>
