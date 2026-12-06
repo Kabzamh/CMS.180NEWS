@@ -30,5 +30,8 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "timeout": 60
+  }
 }
