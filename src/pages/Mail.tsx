@@ -454,7 +454,7 @@ export default function MailPage() {
     <>
       {/* Gmail-style top bar: hamburger menu toggle + search + refresh */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 items-center gap-2">
+        <div className="flex flex-1 items-center gap-3">
           <button
             type="button"
             onClick={() => setFoldersOpen((v) => !v)}
@@ -465,28 +465,24 @@ export default function MailPage() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="relative max-w-xl flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-off" />
+          <div className="relative flex-1 max-w-xl">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-off" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search mail"
-              className="h-12 w-full rounded-full border border-transparent bg-wash pr-5 pl-11 text-[16px] text-ink outline-none focus:border-navy focus:bg-paper focus:ring-2 focus:ring-navy/15"
+              className="h-12 w-full rounded-full border border-transparent bg-wash pr-5 pl-12 text-[16px] text-ink outline-none focus:border-navy focus:bg-paper focus:ring-2 focus:ring-navy/15"
             />
           </div>
         </div>
-        <Button variant="outline" className="h-11 shrink-0 px-5" icon={<RefreshCw className="h-4 w-4" />} onClick={refresh}>
-          Refresh
-        </Button>
-          <Button
-            variant="outline"
-            icon={<RefreshCw className="h-4 w-4" />}
-            onClick={handleSync}
-            loading={syncing}
-            className="h-11 px-5"
-          >
+        <div className="flex items-center gap-2">
+          <Button variant="outline" className="h-11 shrink-0 px-5" icon={<RefreshCw className="h-4 w-4" />} onClick={refresh}>
+            Refresh
+          </Button>
+          <Button variant="outline" className="h-11 shrink-0 px-5" icon={<RefreshCw className="h-4 w-4" />} onClick={handleSync} loading={syncing}>
             Sync
           </Button>
+        </div>
       </div>
 
       <div className="flex items-start gap-4">
@@ -503,12 +499,15 @@ export default function MailPage() {
             <button
               type="button"
               onClick={() => openCompose()}
-              className="mb-4 flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-bold text-white shadow-lg transition-shadow hover:shadow-xl"
+              className="flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand text-[16px] font-bold text-white shadow-lg transition-shadow hover:shadow-xl"
             >
               <PenLine className="h-5 w-5" /> Compose
             </button>
-            <Card className="h-fit overflow-hidden rounded-xl p-1.5">
-              <ul className="space-y-0.5">
+
+            <div className="mt-4">
+              <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-wider text-muted">Folders</p>
+              <Card className="overflow-hidden rounded-xl p-1.5">
+                <ul className="space-y-0.5">
                 {FOLDERS.map((f) => {
                   const Icon = f.icon;
                   const isActive = box === f.id;
@@ -532,47 +531,49 @@ export default function MailPage() {
                   );
                 })}
               </ul>
-            </Card>
+              </Card>
+            </div>
 
             {/* Domain email accounts */}
-            <div className="mt-4 px-1">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
+            <div className="mt-5 px-1">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
                   Domain email @ {emailDomain}
                 </p>
-                {syncMsg && (
-                  <p className="text-[11px] text-off">{syncMsg}</p>
-                )}
                 <span className="text-[11px] text-off">
                   {(emailAccounts.data?.accounts || []).length} account{(emailAccounts.data?.accounts || []).length === 1 ? '' : 's'}
                 </span>
               </div>
+              {syncMsg && (
+                <p className="mb-2 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] text-off">{syncMsg}</p>
+              )}
 
-              <div className="space-y-2 rounded-lg border border-line bg-wash p-2.5">
+              <div className="space-y-2 rounded-xl border border-line bg-wash p-3">
                 <Input
-                  placeholder="e.g. sport"
+                  placeholder="Local part (e.g. sport)"
                   value={newLocalPart}
                   onChange={(e) => setNewLocalPart(e.target.value)}
                   error={emailFields.local_part}
                   className="h-11 text-[14px]"
                 />
                 {newLocalPart && (
-                  <p className="text-[11px] text-off">{'→'} {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
+                  <p className="text-[12px] text-off">{'→'} {newLocalPart.trim().toLowerCase()}@{emailDomain}</p>
                 )}
-                <div className="flex gap-1.5">
+                <div className="flex gap-2">
                   <Input
                     placeholder="Display name"
                     value={newDisplayName}
                     onChange={(e) => setNewDisplayName(e.target.value)}
                     error={emailFields.display_name}
-                    className="h-11 text-[14px]"
+                    className="h-11 flex-1 text-[14px]"
                   />
                   <Button
                     size="sm"
-                    icon={<Plus className="h-3.5 w-3.5" />}
+                    icon={<Plus className="h-4 w-4" />}
                     loading={addingEmail}
                     onClick={addEmailAccount}
                     disabled={!newLocalPart.trim()}
+                    className="h-11 px-4"
                   >
                     Add
                   </Button>
@@ -592,22 +593,22 @@ export default function MailPage() {
                   {(emailAccounts.data?.accounts || []).map((acc) => (
                     <li
                       key={acc.id}
-                      className="flex items-center gap-2 rounded-lg border border-line bg-paper px-2.5 py-1.5"
+                      className="flex items-center gap-2 rounded-xl border border-line bg-paper px-3 py-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[12px] font-bold text-ink">{acc.email}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-[13px] font-bold text-ink">{acc.email}</span>
                           <Badge tone={acc.active ? 'published' : 'wash'}>
                             {acc.active ? 'Active' : 'Paused'}
                           </Badge>
                         </div>
+                        {acc.display_name && (
+                          <span className="text-[12px] text-muted">{acc.display_name}</span>
+                        )}
                         {acc.active && (
-                          <span className="text-[10px] text-muted">
+                          <span className="text-[11px] text-muted">
                             IMAP: imap.{emailDomain} · SMTP: smtp.{emailDomain}:465
                           </span>
-                        )}
-                        {acc.display_name && (
-                          <span className="text-[11px] text-muted">{acc.display_name}</span>
                         )}
                         {acc.forward_to_name && (
                           <span className="text-[11px] text-off">{'→'} {acc.forward_to_name}</span>
@@ -618,20 +619,19 @@ export default function MailPage() {
                         variant="outline"
                         disabled={busyEmailId === acc.id}
                         onClick={() => toggleEmailActive(acc)}
-                        className="h-7 px-2 text-[11px]"
+                        className="h-8 px-3 text-[12px]"
                       >
                         {acc.active ? 'Pause' : 'Resume'}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
+                      <button
+                        type="button"
                         disabled={busyEmailId === acc.id}
                         onClick={() => removeEmailAccount(acc)}
-                        className="h-7 w-7 p-0 text-[11px] text-red-600 hover:bg-red-50"
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-red-600 hover:bg-red-50"
                         aria-label={"Delete " + acc.email}
                       >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -644,24 +644,24 @@ export default function MailPage() {
           <button
             type="button"
             onClick={() => openCompose()}
-            className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand text-white shadow-md transition-shadow hover:shadow-lg"
+            className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-brand text-white shadow-lg transition-shadow hover:shadow-xl"
             aria-label="Compose"
             title="Compose"
           >
-            <PenLine className="h-4 w-4" />
+            <PenLine className="h-5 w-5" />
           </button>
         )}
 
         {/* Message list + reading pane — side by side like Gmail, and they
             grow to fill the space the folder menu frees up when it's hidden. */}
         <div className="grid flex-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="min-h-[600px] overflow-hidden rounded-xl">
+          <Card className="min-h-[600px] overflow-hidden rounded-xl">
           {/* Gmail list toolbar: select-all + bulk actions once something is checked */}
-          <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
+          <div className="flex items-center gap-1.5 border-b border-line px-4 py-2">
             <button
               type="button"
               onClick={toggleCheckAll}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-ink"
               aria-label={allChecked ? 'Deselect all' : 'Select all'}
             >
               {allChecked ? <CheckSquare className="h-5 w-5 text-navy" /> : <Square className="h-5 w-5" />}
@@ -669,34 +669,34 @@ export default function MailPage() {
             {checked.size > 0 ? (
               <>
                 {inTrashOrArchive ? (
-                  <button type="button" onClick={bulkRestore} className="flex h-9 w-9 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink" aria-label="Move to inbox">
-                    <ArchiveRestore className="h-[18px] w-[18px]" />
+                  <button type="button" onClick={bulkRestore} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-ink" aria-label="Move to inbox">
+                    <ArchiveRestore className="h-5 w-5" />
                   </button>
                 ) : (
-                  <button type="button" onClick={bulkArchive} className="flex h-9 w-9 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink" aria-label="Archive">
-                    <Archive className="h-[18px] w-[18px]" />
+                  <button type="button" onClick={bulkArchive} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-ink" aria-label="Archive">
+                    <Archive className="h-5 w-5" />
                   </button>
                 )}
                 {box === 'trash' ? (
-                  <button type="button" onClick={bulkDeleteForever} className="flex h-9 w-9 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-brand" aria-label="Delete forever">
-                    <Trash2 className="h-[18px] w-[18px]" />
+                  <button type="button" onClick={bulkDeleteForever} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-brand" aria-label="Delete forever">
+                    <Trash2 className="h-5 w-5" />
                   </button>
                 ) : (
-                  <button type="button" onClick={bulkTrash} className="flex h-9 w-9 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-brand" aria-label="Move to trash">
-                    <Trash2 className="h-[18px] w-[18px]" />
+                  <button type="button" onClick={bulkTrash} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-brand" aria-label="Move to trash">
+                    <Trash2 className="h-5 w-5" />
                   </button>
                 )}
-                <span className="mx-1 h-5 w-px bg-line" />
-                <button type="button" onClick={() => bulkMarkRead(true)} className="flex h-9 shrink-0 cursor-pointer items-center px-2 text-xs font-bold text-muted hover:bg-wash hover:text-ink">
+                <span className="mx-1 h-6 w-px bg-line" />
+                <button type="button" onClick={() => bulkMarkRead(true)} className="flex h-10 shrink-0 cursor-pointer items-center rounded-lg px-3 text-xs font-bold text-muted hover:bg-wash hover:text-ink">
                   Mark read
                 </button>
-                <button type="button" onClick={() => bulkMarkRead(false)} className="flex h-9 shrink-0 cursor-pointer items-center px-2 text-xs font-bold text-muted hover:bg-wash hover:text-ink">
+                <button type="button" onClick={() => bulkMarkRead(false)} className="flex h-10 shrink-0 cursor-pointer items-center rounded-lg px-3 text-xs font-bold text-muted hover:bg-wash hover:text-ink">
                   Mark unread
                 </button>
-                <span className="ml-auto pr-2 text-xs font-bold text-muted">{checked.size} selected</span>
+                <span className="ml-auto pr-3 text-xs font-bold text-muted">{checked.size} selected</span>
               </>
             ) : (
-              <span className="px-2 text-xs font-bold tracking-wide text-off uppercase">
+              <span className="px-3 text-xs font-bold tracking-wide text-off uppercase">
                 {FOLDERS.find((f) => f.id === box)?.label}
               </span>
             )}
@@ -898,16 +898,16 @@ export default function MailPage() {
           {selected && !compose && (
             <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[6vh] overflow-y-auto">
             <Card className="w-full max-w-3xl rounded-2xl p-8 shadow-2xl">
-              <div className="mb-5 flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => setSelectedId(null)} className="mr-1 flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink lg:hidden" aria-label="Back">
-                  <ChevronLeft className="h-4 w-4" />
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setSelectedId(null)} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-ink lg:hidden" aria-label="Back">
+                  <ChevronLeft className="h-5 w-5" />
                 </button>
                 {inTrashOrArchive ? (
                   <button type="button" onClick={bulkRestore} className="flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink" aria-label="Move to inbox">
                     <ArchiveRestore className="h-4 w-4" />
                   </button>
                 ) : (
-                  <button type="button" onClick={bulkArchive} className="flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-ink" aria-label="Archive">
+                  <button type="button" onClick={bulkArchive} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-ink" aria-label="Archive">
                     <Archive className="h-4 w-4" />
                   </button>
                 )}
@@ -916,7 +916,7 @@ export default function MailPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 ) : (
-                  <button type="button" onClick={bulkTrash} className="flex h-8 w-8 cursor-pointer items-center justify-center text-off hover:bg-wash hover:text-brand" aria-label="Move to trash">
+                  <button type="button" onClick={bulkTrash} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-off hover:bg-wash hover:text-brand" aria-label="Move to trash">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 )}
