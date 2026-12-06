@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Mail as MailIcon, Send, Inbox, PenLine, Star, Reply, Trash2, FileText, Archive,
   Search, RefreshCw, CheckSquare, Square, X, ArchiveRestore, Undo2, ChevronLeft, Menu, Plus,
+  Paperclip,
 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, ApiError, errMsg } from '../lib/api';
@@ -10,6 +11,7 @@ import {
   Card, Button, Select, Input, Spinner, ErrorBox, Toast, Empty, fmtDate, cn, Badge,
 } from '../components/ui';
 import type { EmailAccountRow } from '../lib/types';
+import { uploadAttachment } from '../lib/mail';
 
 interface MailMsg {
   id: number;
@@ -80,6 +82,13 @@ export default function MailPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [toEmail, setToEmail] = useState('');
+  const [ccEmail, setCcEmail] = useState('');
+  const [showToSuggest, setShowToSuggest] = useState(false);
+  const [showCcSuggest, setShowCcSuggest] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const toSuggestRef = useRef<HTMLDivElement>(null);
+  const ccSuggestRef = useRef<HTMLDivElement>(null);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [draftId, setDraftId] = useState<number | null>(null);
@@ -149,9 +158,9 @@ export default function MailPage() {
     saveDraftTimer.current = window.setTimeout(async () => {
       try {
         if (draftId) {
-          await api('/api/mail', { method: 'PUT', body: { id: draftId, to_email: toEmail, subject, body } });
+          await api('/api/mail', { method: 'PUT', body: { id: draftId, to_email: toEmail, cc_email: ccEmail, subject, body } });
         } else {
-          const row = await api<MailMsg>('/api/mail', { method: 'POST', body: { draft: true, to_email: toEmail, subject, body } });
+          const row = await api<MailMsg>('/api/mail', { method: 'POST', body: { draft: true, to_email: toEmail, cc_email: ccEmail, subject, body } });
           setDraftId(row.id);
         }
         if (box === 'drafts') list.reload(true);
@@ -163,14 +172,48 @@ export default function MailPage() {
       if (saveDraftTimer.current) window.clearTimeout(saveDraftTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toEmail, subject, body, compose]);
+  }, [toEmail, ccEmail, subject, body, compose]);
+
+  // Close suggestion dropdowns on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (toSuggestRef.current && !toSuggestRef.current.contains(e.target as Node)) {
+        setShowToSuggest(false);
+      }
+      if (ccSuggestRef.current && !ccSuggestRef.current.contains(e.target as Node)) {
+        setShowCcSuggest(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleAttachment = async () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.onchange = async () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      try {
+        const result = await uploadAttachment(files, (pct) => {
+          // could show progress; keep simple for now
+        });
+        const attList = result.map((a) => `📎 ${a.name} (${(a.size / 1024).toFixed(0)} KB)`).join('\n');
+        setBody((prev) => (prev ? prev + '\n\n' + attList : attList));
+      } catch (err) {
+        flash('Attachment failed: ' + (err instanceof Error ? err.message : String(err)));
+      }
+    };
+    input.click();
+  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setFields({});
     try {
-      await api('/api/mail', { method: 'POST', body: { to_email: toEmail, subject, body, draft_id: draftId } });
+      await api('/api/mail', { method: 'POST', body: { to_email: toEmail, cc_email: ccEmail, subject, body, draft_id: draftId } });
       flash('Message sent.');
       closeCompose();
       setToEmail('');
@@ -315,6 +358,32 @@ export default function MailPage() {
     }
   };
 
+  // ---- Mail sync ----
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      const result = await api<{ ok: boolean; skipped: boolean; imported: number; account?: { connected: boolean; error?: string | null } }>(
+        '/api/mail',
+        { method: 'POST', body: { sync: true } }
+      );
+      if (result.skipped) {
+        setSyncMsg('No mailbox connected. Add a domain email account to sync mail.');
+      } else if (result.account?.error) {
+        setSyncMsg(result.account.error);
+      } else {
+        setSyncMsg(`Mail synced. ${result.imported} new message(s).`);
+      }
+      window.dispatchEvent(new Event('mail-changed'));
+      await list.reload(true);
+      await emailAccounts.reload(true);
+    } catch (err) {
+      setSyncMsg('Sync failed: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   // ---- Email account handlers ----
   const emailDomain = emailAccounts.data?.domain || '180news.co.za';
 
@@ -408,6 +477,14 @@ export default function MailPage() {
         <Button variant="outline" className="h-10 shrink-0" icon={<RefreshCw className="h-4 w-4" />} onClick={refresh}>
           Refresh
         </Button>
+          <Button
+            variant="outline"
+            icon={<RefreshCw className="h-4 w-4" />}
+            onClick={handleSync}
+            loading={syncing}
+          >
+            Sync
+          </Button>
       </div>
 
       <div className="flex items-start gap-4">
@@ -460,6 +537,9 @@ export default function MailPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
                   Domain email @ {emailDomain}
                 </p>
+                {syncMsg && (
+                  <p className="text-[11px] text-off">{syncMsg}</p>
+                )}
                 <span className="text-[11px] text-off">
                   {(emailAccounts.data?.accounts || []).length} account{(emailAccounts.data?.accounts || []).length === 1 ? '' : 's'}
                 </span>
@@ -518,6 +598,11 @@ export default function MailPage() {
                             {acc.active ? 'Active' : 'Paused'}
                           </Badge>
                         </div>
+                        {acc.active && (
+                          <span className="text-[10px] text-muted">
+                            IMAP: imap.{emailDomain} · SMTP: smtp.{emailDomain}:465
+                          </span>
+                        )}
                         {acc.display_name && (
                           <span className="text-[11px] text-muted">{acc.display_name}</span>
                         )}
@@ -697,28 +782,68 @@ export default function MailPage() {
               </div>
               <form onSubmit={send} className="space-y-0" noValidate>
                 <div className="border-b border-line px-4">
-                  <Select
+                  <input
+                    type="email"
                     value={toEmail}
-                    onChange={(e) => setToEmail(e.target.value)}
-                    error={fields.to_email}
-                    className="h-11 border-0 px-0 focus:ring-0"
-                  >
-                    <option value="">Recipients</option>
-                    {recipients.map(([email, label]) => (
-                      <option key={email} value={email}>
-                        {label} — {email}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(e) => { setToEmail(e.target.value); setShowToSuggest(true); }}
+                    onFocus={() => setShowToSuggest(true)}
+                    placeholder="To"
+                    className="h-11 w-full border-0 bg-transparent px-0 text-[14.5px] text-ink outline-none placeholder:text-off"
+                    autoComplete="off"
+                  />
+                  {showToSuggest && toEmail.trim() && (
+                    <div ref={toSuggestRef} className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-paper shadow-lg">
+                      {recipients
+                        .filter(([email]) => email.toLowerCase().includes(toEmail.toLowerCase().trim()))
+                        .slice(0, 8)
+                        .map(([email, label]) => (
+                          <button
+                            type="button"
+                            key={email}
+                            onClick={() => { setToEmail(email); setShowToSuggest(false); }}
+                            className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-[13px] text-ink hover:bg-wash"
+                          >
+                            <span className="font-medium">{label}</span>
+                            <span className="text-[11px] text-off">{email}</span>
+                          </button>
+                        ))}
+                      {recipients.filter(([email]) => email.toLowerCase().includes(toEmail.toLowerCase().trim())).length === 0 && (
+                        <p className="px-3 py-2 text-[12px] text-off">No matches. Type any email address.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="border-b border-line px-4">
                   <input
                     type="email"
-                    value={toEmail}
-                    onChange={(e) => setToEmail(e.target.value)}
-                    placeholder="To"
+                    value={ccEmail}
+                    onChange={(e) => { setCcEmail(e.target.value); setShowCcSuggest(true); }}
+                    onFocus={() => setShowCcSuggest(true)}
+                    placeholder="Cc"
                     className="h-11 w-full border-0 bg-transparent px-0 text-[14.5px] text-ink outline-none placeholder:text-off"
+                    autoComplete="off"
                   />
+                  {showCcSuggest && ccEmail.trim() && (
+                    <div ref={ccSuggestRef} className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-paper shadow-lg">
+                      {recipients
+                        .filter(([email]) => email.toLowerCase().includes(ccEmail.toLowerCase().trim()))
+                        .slice(0, 8)
+                        .map(([email, label]) => (
+                          <button
+                            type="button"
+                            key={email}
+                            onClick={() => { setCcEmail(email); setShowCcSuggest(false); }}
+                            className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-[13px] text-ink hover:bg-wash"
+                          >
+                            <span className="font-medium">{label}</span>
+                            <span className="text-[11px] text-off">{email}</span>
+                          </button>
+                        ))}
+                      {recipients.filter(([email]) => email.toLowerCase().includes(ccEmail.toLowerCase().trim())).length === 0 && (
+                        <p className="px-3 py-2 text-[12px] text-off">No matches. Type any email address.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="border-b border-line px-4">
                   <input
@@ -738,6 +863,16 @@ export default function MailPage() {
                 />
                 {fields.body && <p className="px-4 pb-2 text-xs font-bold text-brand">{fields.body}</p>}
                 <div className="flex items-center gap-2 border-t border-line bg-wash px-4 py-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    icon={<Paperclip className="h-4 w-4" />}
+                    onClick={handleAttachment}
+                    disabled={busy}
+                    title="Attach file (max 20 MB, up to 5 files)"
+                  >
+                    Attach
+                  </Button>
                   <Button type="submit" loading={busy} icon={<Send className="h-4 w-4" />}>
                     Send
                   </Button>
