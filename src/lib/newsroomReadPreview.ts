@@ -67,23 +67,29 @@ export async function newsroomReadPreview(
       if (method === 'POST') {
         const action = (payload as Record<string, unknown>)?.action as string | undefined;
         if (action === 'sync') {
-          // Call the real IMAP sync edge function, which fetches unseen
-          // emails from imap.180news.co.za and stores them in the DB.
-          const result = await newsroomClient().functions.invoke<{
-            ok: boolean; skipped?: boolean; imported: number; errors?: string[];
-          }>('mail-sync');
-          if (result.error) {
-            return { status: 500, body: { ok: false, error: result.error.message, imported: 0, more: false, account: null } };
+          // Call the mail-sync via Vercel serverless proxy to avoid CORS.
+          // The proxy forwards to the Supabase mail-sync edge function server-side.
+          const syncToken = await newsroomClient().auth.getSession().then((s) => s.data.session?.access_token).catch(() => null);
+          const syncResp = await fetch('/api/mail-sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: syncToken ? `Bearer ${syncToken}` : '',
+            },
+            body: JSON.stringify({}),
+          });
+          const syncData = await syncResp.json().catch(() => ({ ok: false, error: 'Invalid response from proxy' }));
+          if (!syncResp.ok || syncData.error) {
+            return { status: 500, body: { ok: false, error: syncData.error || 'Sync proxy failed', imported: 0, more: false, account: null } };
           }
-          const data = result.data || { ok: true, imported: 0, skipped: true };
           return {
             status: 200,
             body: {
-              ok: !!data.ok,
-              skipped: !!data.skipped,
-              imported: data.imported || 0,
+              ok: !!syncData.ok,
+              skipped: !!syncData.skipped,
+              imported: syncData.imported || 0,
               more: false,
-              error: (data as any).errors && (data as any).errors.length ? (data as any).errors.join('; ') : null,
+              error: syncData.errors && syncData.errors.length ? syncData.errors.join('; ') : null,
               account: null,
             },
           };
