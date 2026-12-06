@@ -401,8 +401,8 @@ export default function MailPage() {
       if (hasActive) {
         // Try a quick sync to verify the connection works
         const result = await api<{ ok: boolean; skipped: boolean; account?: { connected: boolean; error?: string | null } }>(
-          '/api/mail',
-          { method: 'POST', body: { sync: true } }
+          '/api/team?resource=mail',
+          { method: 'POST', body: { action: 'sync' } }
         );
         if (result.skipped) {
           setConnected(false);
