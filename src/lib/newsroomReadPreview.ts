@@ -66,7 +66,28 @@ export async function newsroomReadPreview(
       if (url.searchParams.get('counts') === '1') return rpc('newsroom_mail_counts');
       if (method === 'POST') {
         const action = (payload as Record<string, unknown>)?.action as string | undefined;
-        if (action === 'sync') return { status: 200, body: { ok: true, synced: 0 } };
+        if (action === 'sync') {
+          // Call the real IMAP sync edge function, which fetches unseen
+          // emails from imap.180news.co.za and stores them in the DB.
+          const result = await newsroomClient().functions.invoke<{
+            ok: boolean; skipped?: boolean; imported: number; errors?: string[];
+          }>('mail-sync');
+          if (result.error) {
+            return { status: 500, body: { ok: false, error: result.error.message, imported: 0, more: false, account: null } };
+          }
+          const data = result.data || { ok: true, imported: 0, skipped: true };
+          return {
+            status: 200,
+            body: {
+              ok: !!data.ok,
+              skipped: !!data.skipped,
+              imported: data.imported || 0,
+              more: false,
+              error: (data as any).errors && (data as any).errors.length ? (data as any).errors.join('; ') : null,
+              account: null,
+            },
+          };
+        }
         return { status: 501, body: { error: 'This mail action is not connected.' } };
       }
       return { status: 200, body: { items: [], directory: null } };
@@ -487,6 +508,7 @@ export async function newsroomReadPreview(
       return rpc('newsroom_email_account_save', {
         p_id: null, p_local_part: String(body.local_part || ''), p_display_name: String(body.display_name || ''),
         p_forward_to_user_id: body.forward_to_user_id ? String(body.forward_to_user_id) : null, p_active: true,
+        p_password: body.password ? String(body.password) : null,
       });
     }
     if (method === 'PUT') {
@@ -495,6 +517,7 @@ export async function newsroomReadPreview(
         p_id: Number(body.id), p_local_part: body.local_part ?? null, p_display_name: body.display_name ?? null,
         p_forward_to_user_id: body.forward_to_user_id ? String(body.forward_to_user_id) : null,
         p_active: body.active === true ? true : body.active === false ? false : null,
+        p_password: body.password ? String(body.password) : null,
       });
     }
     if (method === 'DELETE') return rpc('newsroom_email_account_delete', { p_id: Number((payload as Record<string, unknown>).id) });

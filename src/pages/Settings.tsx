@@ -69,6 +69,7 @@ function EmailAccountsCard() {
   const [localPart, setLocalPart] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [forwardTo, setForwardTo] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -86,13 +87,14 @@ function EmailAccountsCard() {
     try {
       const created = await api<EmailAccountRow>('/api/email-accounts', {
         method: 'POST',
-        body: { local_part: localPart.trim(), display_name: displayName.trim(), forward_to_user_id: forwardTo || null },
+        body: { local_part: localPart.trim(), display_name: displayName.trim(), forward_to_user_id: forwardTo || null, password: newPassword || null },
       });
       accounts.setData((prev) => (prev ? { ...prev, accounts: [...prev.accounts, created] } : prev));
       flash(`${localPart.trim()}@${domain} created.`);
       setLocalPart('');
       setDisplayName('');
       setForwardTo('');
+      setNewPassword('');
     } catch (e) {
       if (e instanceof ApiError && e.fields) setFields(e.fields);
       flash(errMsg(e));
@@ -125,6 +127,19 @@ function EmailAccountsCard() {
     }
   };
 
+  const setAccountPassword = async (acc: EmailAccountRow, password: string) => {
+    setBusyId(acc.id);
+    try {
+      const updated = await api<EmailAccountRow>('/api/email-accounts', { method: 'PUT', body: { id: acc.id, password: password || null } });
+      accounts.setData((prev) => (prev ? { ...prev, accounts: prev.accounts.map((a) => (a.id === acc.id ? updated : a)) } : prev));
+      flash(password ? `Password set for ${acc.email} — IMAP sync will fetch mail.` : `Password cleared for ${acc.email}.`);
+    } catch (e) {
+      flash(errMsg(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const removeAccount = async (acc: EmailAccountRow) => {
     setBusyId(acc.id);
     try {
@@ -144,7 +159,7 @@ function EmailAccountsCard() {
     <Card className="lg:col-span-2">
       <CardHead title="Email accounts" note={`Newsroom mailboxes on @${domain}, forwarded to a desk inbox`} />
       <div className="space-y-4 p-5">
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
           <Input
             label="New mailbox"
             placeholder="e.g. sport"
@@ -154,6 +169,7 @@ function EmailAccountsCard() {
             hint={localPart ? `${localPart.trim().toLowerCase()}@${domain}` : `yourname@${domain}`}
           />
           <Input label="Display name" placeholder="e.g. Sport desk" value={displayName} onChange={(e) => setDisplayName(e.target.value)} error={fields.display_name} />
+          <Input label="IMAP password" placeholder="Mail server password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" hint="Required for mail sync" />
           <Select label="Forward to" value={forwardTo} onChange={(e) => setForwardTo(e.target.value)}>
             <option value="">No one yet</option>
             {(team.data || []).filter((t) => t.active).map((t) => (
@@ -198,6 +214,13 @@ function EmailAccountsCard() {
                 <Button size="sm" variant="outline" disabled={busyId === acc.id} onClick={() => toggleActive(acc)}>
                   {acc.active ? 'Pause' : 'Resume'}
                 </Button>
+                <input
+                  type="password"
+                  placeholder={acc.has_password ? 'Set new password…' : 'Set IMAP password…'}
+                  disabled={busyId === acc.id}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { const v = (e.target as HTMLInputElement).value; (e.target as HTMLInputElement).value = ''; setAccountPassword(acc, v); } }}
+                  className="h-10 w-auto min-w-[180px] rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
                 <Button size="sm" variant="danger" icon={<Trash2 className="h-3.5 w-3.5" />} disabled={busyId === acc.id} onClick={() => removeAccount(acc)} />
               </li>
             ))}

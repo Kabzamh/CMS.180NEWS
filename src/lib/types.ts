@@ -263,5 +263,6 @@ export interface EmailAccountRow {
   forward_to_user_id: string | null;
   forward_to_name: string | null;
   active: boolean;
+  has_password: boolean;
   created_at: string;
 }
