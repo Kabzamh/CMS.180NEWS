@@ -137,9 +137,11 @@ function imapFetch(user, pass, steps) {
       socket.write(item.tag + ' ' + item.cmd + '\r\n');
     }
 
-    const waitGreeting = () => new Promise((resolve) => {
+    const waitGreeting = () => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Greeting timeout after ' + CONNECT_TIMEOUT_MS + 'ms')), CONNECT_TIMEOUT_MS);
       const onData = (chunk) => {
         if (chunk.toString('utf-8').includes('\r\n')) {
+          clearTimeout(timer);
           socket.removeListener('data', onData);
           resolve();
         }
