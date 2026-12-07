@@ -38,23 +38,38 @@ function escapeXml(s) {
     .replace(/'/g, "&apos;");
 }
 
+function extractArticles(json) {
+  if (Array.isArray(json)) return json;
+  if (Array.isArray(json.data)) return json.data;
+  if (Array.isArray(json.stories)) return json.stories;
+  if (Array.isArray(json.sections)) {
+    return json.sections.flatMap(function(s) {
+      return Array.isArray(s.stories) ? s.stories : [];
+    });
+  }
+  if (Array.isArray(json.articles)) return json.articles;
+  return [];
+}
+
 async function fetchArticles() {
   if (cachedArticles && Date.now() - cachedArticles.at < TTL) {
     return cachedArticles.data;
   }
   try {
-    const resp = await fetch(CMS_API + "?resource=stories&action=list&limit=500", {
+    let resp = await fetch(CMS_API + "?resource=stories&action=list&limit=500", {
       headers: { Accept: "application/json" },
     });
+    if (!resp.ok) {
+      resp = await fetch(CMS_API, {
+        headers: { Accept: "application/json" },
+      });
+    }
     if (!resp.ok) {
       console.error("CMS API returned " + resp.status);
       return cachedArticles ? cachedArticles.data : [];
     }
     const json = await resp.json();
-    const articles = Array.isArray(json) ? json
-      : Array.isArray(json.data) ? json.data
-      : Array.isArray(json.stories) ? json.stories
-      : [];
+    const articles = extractArticles(json);
     cachedArticles = { at: Date.now(), data: articles };
     return articles;
   } catch (e) {
@@ -86,7 +101,9 @@ function buildNewsSitemap(articles) {
 
 export default async function handler(req) {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname === "/news-sitemap.xml") {
+  const type = url.searchParams.get("type");
+
+  if (type === "news") {
     const articles = await fetchArticles();
     return new Response(buildNewsSitemap(articles), {
       status: 200,
@@ -96,7 +113,8 @@ export default async function handler(req) {
       },
     });
   }
-  if (url.pathname === "/sitemap.xml") {
+
+  if (type === "sitemap" || url.pathname === "/sitemap.xml" || url.pathname === "/news-sitemap.xml" || url.pathname === "/api/sitemap") {
     const articles = await fetchArticles();
     const pages = STATIC_PAGES.slice();
     for (const a of articles) {
@@ -110,5 +128,6 @@ export default async function handler(req) {
       },
     });
   }
+
   return new Response("Not found", { status: 404 });
 }
