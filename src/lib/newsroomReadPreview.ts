@@ -793,7 +793,8 @@ export async function newsroomReadPreview(
       return (data ?? []) as Row[];
     };
 
-    const resource = url.searchParams.get('resource');
+    const rawResource = url.searchParams.get('resource');
+    const resource = rawResource || 'articles';
     try {
       if (method === 'POST' && resource === 'comment') {
         const body = (payload || {}) as Record<string, unknown>;
@@ -814,14 +815,16 @@ export async function newsroomReadPreview(
         return rpc('newsroom_track', { p_article_id: id, p_path: path || `/story/${id}`, p_kind: 'view' });
       }
 
-      if (resource === 'homepage' || resource === null) return rpc('newsroom_public_homepage');
+      if (resource === 'homepage' || rawResource === null) return rpc('newsroom_public_homepage');
 
       if (resource === 'articles' || resource === 'article') {
         const articles = (await listRows('newsroom_articles'))
           .filter((row) => row.data && isVisible(row.data))
           .map((row) => publicStory(row));
         articles.sort((a, b) => (Date.parse(String(b.publish_at || b.created_at || '')) || 0) - (Date.parse(String(a.publish_at || a.created_at || '')) || 0));
-        if (resource === 'articles') return { status: 200, body: articles.slice(0, 100) };
+        // The edge function capped this at 100 for outside partners; the desk's
+        // own preview needs every published story (south-africa alone has 102).
+        if (resource === 'articles') return { status: 200, body: articles.slice(0, 500) };
         const id = url.searchParams.get('id') || '';
         if (!/^[1-9][0-9]*$/.test(id)) return { status: 400, body: { error: 'Invalid story id' } };
         const found = articles.find((article) => String(article.id) === id);
@@ -829,22 +832,37 @@ export async function newsroomReadPreview(
       }
 
       if (resource === 'homepage-layout') {
-        const id = url.searchParams.get('id');
-        if (!id || !Number.isSafeInteger(Number(id)) || Number(id) < 1) return { status: 400, body: { error: 'Invalid id' } };
         const [settingRows, sectionRows] = await Promise.all([listRows('newsroom_settings'), listRows('newsroom_sections')]);
         const value = settingRows.find((row) => row.key === 'homepage')?.value;
-        const blocks = value && typeof value === 'object' ? (value as { world?: unknown; africa?: unknown }) : null;
-        if (!blocks || !Array.isArray(blocks.world) || !Array.isArray(blocks.africa)) {
-          return { status: 503, body: { error: 'Feed temporarily unavailable', detail: 'Settings payload is not a world/africa object' } };
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return { status: 503, body: { error: 'Invalid homepage settings' } };
+        const saved = (value as Record<string, unknown>).blocks;
+        if (!Array.isArray(saved)) return { status: 503, body: { error: 'Invalid homepage blocks' } };
+        const order = new Map<number, { index: number; enabled: boolean }>();
+        for (const [index, item] of saved.entries()) {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return { status: 503, body: { error: 'Invalid homepage block' } };
+          const block = item as Record<string, unknown>;
+          const blockId = Number(block.id);
+          if (!Number.isSafeInteger(blockId) || blockId < 1 || (block.enabled != null && typeof block.enabled !== 'boolean') || order.has(blockId)) {
+            return { status: 503, body: { error: 'Invalid homepage block' } };
+          }
+          order.set(blockId, { index, enabled: block.enabled !== false });
         }
-        const worldIds = blocks.world.map((block) => String((block || {}).id ?? ''));
-        const africaIds = blocks.africa.map((block) => String((block || {}).id ?? ''));
-        const slugs = sectionRows
-          .map((row) => ({ slug: String(row.data?.slug ?? ''), id: Number(row.data?.sort_order ?? 0) }))
-          .sort((a, b) => a.id - b.id)
-          .map((section) => section.slug)
-          .filter((slug) => !!slug && !worldIds.includes(slug) && !africaIds.includes(slug));
-        return { status: 200, body: slugs };
+        const blocks = sectionRows
+          .map((row, index) => {
+            const data = row.data || {};
+            const savedBlock = order.get(Number(row.id));
+            return {
+              slug: data.slug,
+              visible: data.enabled !== false && savedBlock?.enabled !== false,
+              order: savedBlock?.index ?? Number.MAX_SAFE_INTEGER,
+              sort: typeof data.sort_order === 'number' ? data.sort_order : index,
+              index,
+            };
+          })
+          .filter((block) => block.visible)
+          .sort((a, b) => a.order - b.order || a.sort - b.sort || a.index - b.index);
+        if (new Set(blocks.map((block) => block.slug)).size !== blocks.length) return { status: 503, body: { error: 'Duplicate section slug' } };
+        return { status: 200, body: blocks.map((block) => block.slug) };
       }
 
       if (resource === 'sections') {
@@ -856,7 +874,7 @@ export async function newsroomReadPreview(
 
       if (resource === 'authors') {
         const authors = (await listRows('newsroom_authors'))
-          .filter((row) => row.data?.active === true)
+          .filter((row) => row.data?.active !== false)
           .map((row) => ({ id: row.id, ...selectKeys(row.data || {}, ['name', 'title', 'bio', 'email', 'photo_url']) }));
         return { status: 200, body: authors };
       }
@@ -869,12 +887,28 @@ export async function newsroomReadPreview(
           if (!adsEnabled) return { status: 200, body: [] };
           const ads = (await listRows('newsroom_ads'))
             .filter((row) => row.data?.enabled === true)
-            .map((row) => ({ id: row.id, ...selectKeys(row.data || {}, ['slot', 'position', 'image_url', 'click_url', 'start_at', 'end_at']) }));
+            .map((row) => ({ id: row.id, ...selectKeys(row.data || {}, ['slot', 'slot_name', 'advertiser', 'link_url', 'image_url', 'position', 'enabled', 'width', 'height']) }));
           return { status: 200, body: ads };
         }
         const rawComments = settings.comments;
         const comments = (rawComments && typeof rawComments === 'object' ? rawComments : {}) as { enabled?: unknown; hold?: unknown };
-        return { status: 200, body: { site: '180news', ads_enabled: adsEnabled, comments: { enabled: comments.enabled !== false && comments.hold !== true, hold: comments.hold === true } } };
+        const asObject = (value: unknown): Record<string, unknown> =>
+          value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+        return {
+          status: 200,
+          body: {
+            site: '180news',
+            ads_enabled: adsEnabled,
+            // Edge parity for comments, plus the fields the /site pages read:
+            // SiteLayout's footer needs contact, the banners read crawl/notice.
+            comments: { enabled: comments.enabled === true, hold: comments.hold !== false },
+            contact: asObject(settings.contact),
+            crawl: settings.crawl ?? null,
+            notice: settings.notice ?? null,
+            elections_update: settings.elections_update ?? null,
+            live_updates: settings.live_updates ?? null,
+          },
+        };
       }
 
       if (resource === 'comments') {
@@ -883,13 +917,8 @@ export async function newsroomReadPreview(
         const story = (await listRows('newsroom_articles')).find((row) => String(row.id) === id && row.data && isVisible(row.data));
         if (!story) return { status: 404, body: { error: 'Story not found' } };
         const comments = (await listRows('newsroom_comments'))
-          .filter((row) => row.data && row.data.article_id === story.id && row.data.status === 'approved' && !row.data.deleted_at)
-          .map((row) => {
-            const data = row.data || {};
-            return { id: row.id, name: String(data.name || ''), body: String(data.body || ''), created_at: data.created_at || new Date().toISOString() };
-          })
-          .sort((a, b) => Date.parse(String(b.created_at || '')) - Date.parse(String(a.created_at || '')))
-          .slice(0, 50);
+          .filter((row) => row.data?.status === 'approved' && String(row.data?.article_id) === id)
+          .map((row) => ({ id: row.id, ...selectKeys(row.data || {}, ['name', 'body', 'created_at']) }));
         return { status: 200, body: comments };
       }
 
