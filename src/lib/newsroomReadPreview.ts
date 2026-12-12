@@ -639,7 +639,110 @@ export async function newsroomReadPreview(
   // --------------------------------------------------------------- analytics
   if (url.pathname === '/api/dashboard') {
     const days = Number(url.searchParams.get('days')) || 7;
-    return rpc('newsroom_analytics', { p_days: days });
+    if (url.searchParams.get('report') === 'analytics') {
+      const result = await rpc('newsroom_analytics', { p_days: days });
+      if (result.status !== 200) return result;
+      const body = (result.body || {}) as Record<string, unknown>;
+      const timeline = Array.isArray(body.timeline) ? body.timeline : [];
+      // The activity feed renders {title, body, link, created_at}; the RPC
+      // returns {summary, actor, kind, at}. Remap to the shape the UI expects.
+      return {
+        status: 200,
+        body: {
+          ...body,
+          timeline: timeline.map((entry: Record<string, unknown>) => ({
+            kind: String(entry.kind || 'update'),
+            title: String(entry.summary || ''),
+            body: String(entry.actor || ''),
+            link: '',
+            created_at: String(entry.at || ''),
+          })),
+        },
+      };
+    }
+
+    // Main desk summary: assemble the exact shape the dashboard renders —
+    // the demo API computed these fields from its local store, so mirror it
+    // from the newsroom itself (counts, placements, schedule, crawl, reads).
+    const [articlesRes, settingsRes, analyticsRes] = await Promise.all([
+      rpc('newsroom_articles_read', { p_id: null }),
+      rpc('newsroom_collection_read', { p_collection: 'settings' }),
+      rpc('newsroom_analytics', { p_days: 1 }),
+    ]);
+    if (articlesRes.status !== 200) return articlesRes;
+    if (settingsRes.status !== 200) return settingsRes;
+    const rows = (Array.isArray(articlesRes.body) ? articlesRes.body : []) as Array<Record<string, unknown>>;
+    const entries = (Array.isArray(settingsRes.body) ? settingsRes.body : []) as Array<{ key?: string; value?: unknown }>;
+    const analytics = analyticsRes.status === 200 && analyticsRes.body && typeof analyticsRes.body === 'object'
+      ? analyticsRes.body as Record<string, unknown>
+      : {};
+    const daily = (Array.isArray(analytics.daily) ? analytics.daily : []) as Array<Record<string, unknown>>;
+    const brief = (a: Record<string, unknown>) => ({
+      id: Number(a.id),
+      headline: String(a.headline || ''),
+      status: String(a.status || 'draft'),
+      section: String(a.section || ''),
+      placement: String(a.placement || 'none'),
+      author_name: String(a.author_name || '180news desk'),
+      summary: String(a.summary || ''),
+      image_url: String(a.image_url || ''),
+      publish_at: a.publish_at == null ? null : String(a.publish_at),
+      created_at: a.created_at == null ? null : String(a.created_at),
+      updated_at: a.updated_at == null ? null : String(a.updated_at),
+    });
+    const counts: Record<string, number> = { total: 0, draft: 0, review: 0, scheduled: 0, published: 0, hidden: 0 };
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    let publishedToday = 0;
+    let publishedWeek = 0;
+    const published: Array<Record<string, unknown>> = [];
+    for (const a of rows) {
+      counts.total += 1;
+      const status = String(a.status || '');
+      if (counts[status] !== undefined) counts[status] += 1;
+      if (status !== 'published') continue;
+      published.push(a);
+      const at = a.publish_at ? Date.parse(String(a.publish_at)) : NaN;
+      if (Number.isFinite(at) && at >= startOfToday.getTime()) publishedToday += 1;
+      if (Number.isFinite(at) && at >= weekAgo) publishedWeek += 1;
+    }
+    const byPublishAsc = (x: Record<string, unknown>, y: Record<string, unknown>) =>
+      (x.publish_at ? Date.parse(String(x.publish_at)) : 0) - (y.publish_at ? Date.parse(String(y.publish_at)) : 0);
+    const lead = published.find((a) => String(a.placement || '') === 'main') || null;
+    const headlines = published
+      .filter((a) => String(a.placement || '') === 'headline')
+      .sort((x, y) => -byPublishAsc(x, y))
+      .slice(0, 8);
+    const upcoming = rows
+      .filter((a) => String(a.status || '') === 'scheduled')
+      .sort(byPublishAsc)
+      .slice(0, 8);
+    const crawlEntry = entries.find((entry) => entry.key === 'crawl');
+    const crawlValue = crawlEntry && crawlEntry.value && typeof crawlEntry.value === 'object' && !Array.isArray(crawlEntry.value)
+      ? crawlEntry.value as Record<string, unknown>
+      : {};
+    const crawl = {
+      enabled: crawlValue.enabled !== false,
+      speed: String(crawlValue.speed || 'normal'),
+      message: String(crawlValue.message || ''),
+    };
+    const todayReads = daily.length ? Number(daily[daily.length - 1].reads) || 0 : 0;
+    const yesterdayReads = daily.length > 1 ? Number(daily[daily.length - 2].reads) || 0 : 0;
+    return {
+      status: 200,
+      body: {
+        counts,
+        publishedToday,
+        publishedWeek,
+        lead: lead ? brief(lead) : null,
+        headlines: headlines.map(brief),
+        crawl,
+        upcoming: upcoming.map(brief),
+        traffic: { today: todayReads, yesterdaySameTime: yesterdayReads },
+        recent: rows.slice(0, 10).map(brief),
+      },
+    };
   }
 
   // ------------------------------------------------------------------ track
