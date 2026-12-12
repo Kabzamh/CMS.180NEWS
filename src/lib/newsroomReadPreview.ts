@@ -665,6 +665,8 @@ export async function newsroomReadPreview(
       headers: { Accept: 'application/json', ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
       cache: 'no-store',
+      // A stalled edge function must fail the page quickly, not hang it.
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
     });
     return { status: response.status, body: await response.json() };
   }
