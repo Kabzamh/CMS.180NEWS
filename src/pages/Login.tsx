@@ -273,7 +273,9 @@ export default function Login() {
             <div className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm">
               <p className="font-bold text-ink">Owner desk account</p>
               <p className="mt-1 text-[13.5px] text-muted">
-                Kabelo Zwelibuyile Hlongwane — full publish, layout, ads, analytics and media access.
+                Kabelo Zwelibuyile Hlongwane — full publish, layout, ads, analytics and media access. A newsroom account
+                (for example admin@180news.co.za) signs in the same way when the shared newsroom is reachable; this local
+                account works offline.
               </p>
               <dl className="mt-2 space-y-1 text-[13.5px]">
                 <div className="flex gap-2">

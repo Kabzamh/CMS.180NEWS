@@ -7,6 +7,23 @@ Live probe target: production deploy serves CMS + `/site` news app + `/api/*`.
 **Sign-in:** `owner@180news.co.za` / `newsroom180`  
 **Contact email:** `zweli@180news.co.za`
 
+## Newsroom sync (wired)
+The desk signs in against the shared Supabase newsroom (project
+`javkaoplhtexqslyphqe`), which is also what the news app reads:
+
+- **Newsroom accounts** (for example `admin@180news.co.za`) sign in to the
+  shared newsroom — every save lands where the public site reads from, with
+  the owner/editor/writer roles enforced by the newsroom itself.
+- **`owner@180news.co.za` / `newsroom180`** remains the browser-local account:
+  when Supabase is unreachable the desk falls back to demo data, so it still
+  works offline.
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are **optional** — the
+  project's own public URL and publishable browser key are built in
+  (`src/lib/newsroomReal.ts`).
+- The `/site` preview reads published stories, the homepage layout and the
+  adverts from the newsroom edge function, so the front page follows whatever
+  the desk publishes.
+
 ## Build (must pass before push)
 ```bash
 npm ci
@@ -25,10 +42,10 @@ npm run build    # tsc -b && vite build → dist/
 ### Environment variables (Production + Preview + Development)
 | Name | Required | Notes |
 |------|----------|--------|
-| `NEXT_PUBLIC_SUPABASE_URL` | **Yes** | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Yes** | Public anon key |
-| `VITE_SUPABASE_URL` | **Yes** | Same URL (Vite client) |
-| `VITE_SUPABASE_ANON_KEY` | **Yes** | Same anon key (Vite client) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL (built-in default) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Public anon key (built-in default) |
+| `VITE_SUPABASE_URL` | Optional | Same URL (Vite client; built-in default) |
+| `VITE_SUPABASE_ANON_KEY` | Optional | Same anon key (Vite client; built-in default) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Yes** for admin | Team invite, password reset, elevated API |
 | `VITE_GOOGLE_CLIENT_ID` | Optional | Google sign-in |
 | `VITE_GOOGLE_AUTH_PROXY` | Optional | OAuth proxy callback |

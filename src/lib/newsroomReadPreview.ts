@@ -1,0 +1,734 @@
+import { NEWSROOM_PUBLISHABLE_KEY, NEWSROOM_URL, newsroomClient } from './newsroomReal';
+import { resolveHomepageBlocks } from './homepageBlocks';
+import { uploadMedia } from './newsroomMedia';
+
+/**
+ * Client-side bridge: every /api/* call the CMS makes is resolved here against
+ * the Supabase newsroom. Reads and writes both go through SECURITY DEFINER
+ * RPCs, which enforce the newsroom role model (owner / editor / writer). The
+ * RPCs are the permission boundary, so no client-side write gate is needed.
+ */
+export async function newsroomReadPreview(
+  method: string,
+  path: string,
+  payload?: unknown,
+): Promise<{ status: number; body: unknown }> {
+  const url = new URL(path, window.location.origin);
+  const rpc = async (name: string, args: Record<string, unknown> = {}) => {
+    const result = await newsroomClient().rpc(name, args);
+    if (result.error) {
+      const code = result.error.code || '';
+      const status = code === '40001' ? 409 : code === '42501' ? 403 : code === 'P0002' ? 404 : code === '22023' ? 400 : 500;
+      return { status, body: { error: result.error.message } };
+    }
+    return { status: 200, body: result.data };
+  };
+
+  const collection = url.pathname === '/api/sections' ? 'sections'
+    : url.pathname === '/api/media' ? 'media'
+    : url.pathname === '/api/ads' ? 'ads'
+    : url.pathname === '/api/comments' ? 'comments'
+    : url.pathname === '/api/team' && (url.searchParams.get('authors') === '1' || url.searchParams.get('resource') === 'authors') ? 'authors'
+    : null;
+
+  // --------------------------------------------------------------------- team
+  if (url.pathname === '/api/team') {
+    if (url.searchParams.get('me') === '1' || url.searchParams.get('resource') === 'me') return rpc('newsroom_me');
+
+    // Desk: audit log, backups, board.
+    if (url.searchParams.get('resource') === 'desk') {
+      const view = url.searchParams.get('view');
+      if (view === 'audit') {
+        return rpc('newsroom_audit_list', {
+          p_view: view,
+          p_who: url.searchParams.get('who') || null,
+          p_kind: url.searchParams.get('kind') || null,
+          p_day: url.searchParams.get('day') || null,
+          p_q: url.searchParams.get('q') || null,
+          p_before: url.searchParams.get('before') ? Number(url.searchParams.get('before')) : null,
+          p_limit: url.searchParams.get('limit') ? Number(url.searchParams.get('limit')) : 50,
+        });
+      }
+      if (view === 'backups') return rpc('newsroom_backup_list');
+      if (view === 'board') return rpc('newsroom_desk_board');
+      // POST desk actions (backup, restore_story, backup_stories, backup_link).
+      if (method === 'POST') {
+        const action = (payload as Record<string, unknown>)?.action as string | undefined;
+        if (action === 'backup') return rpc('newsroom_backup_make', { p_kind: (payload as Record<string, unknown>).kind || 'manual' });
+        if (action === 'backup_stories') return rpc('newsroom_backup_stories', { p_name: String((payload as Record<string, unknown>).name || '') });
+        if (action === 'backup_link') return rpc('newsroom_backup_link', { p_name: String((payload as Record<string, unknown>).name || '') });
+        if (action === 'restore_story') return rpc('newsroom_backup_restore', { p_name: String((payload as Record<string, unknown>).name || ''), p_story_id: Number((payload as Record<string, unknown>).id) });
+        return { status: 501, body: { error: 'This desk action is not connected.' } };
+      }
+    }
+
+    // Mail: list, directory, counts, sync.
+    if (url.searchParams.get('resource') === 'mail') {
+      if (url.searchParams.get('counts') === '1') return rpc('newsroom_mail_counts');
+      if (method === 'POST') {
+        const action = (payload as Record<string, unknown>)?.action as string | undefined;
+        if (action === 'sync') {
+          // Call the mail-sync via Vercel serverless proxy to avoid CORS.
+          // The proxy forwards to the Supabase mail-sync edge function server-side.
+          const syncToken = await newsroomClient().auth.getSession().then((s) => s.data.session?.access_token).catch(() => null);
+          const syncResp = await fetch('/api/mail-sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: syncToken ? `Bearer ${syncToken}` : '',
+            },
+            body: JSON.stringify({}),
+          });
+          const syncData = await syncResp.json().catch(() => ({ ok: false, error: 'Invalid response from proxy' }));
+          if (!syncResp.ok || syncData.error) {
+            return { status: 500, body: { ok: false, error: syncData.error || 'Sync proxy failed', imported: 0, more: false, account: null } };
+          }
+          return {
+            status: 200,
+            body: {
+              ok: !!syncData.ok,
+              skipped: !!syncData.skipped,
+              imported: syncData.imported || 0,
+              more: false,
+              error: syncData.errors && syncData.errors.length ? syncData.errors.join('; ') : null,
+              account: null,
+            },
+          };
+        }
+        return { status: 501, body: { error: 'This mail action is not connected.' } };
+      }
+      return { status: 200, body: { items: [], directory: null } };
+    }
+
+    // Team writes (invite, role, password, remove) go to the team edge function.
+    if (method !== 'GET') {
+      return await teamEdge(method, url.pathname + url.search, payload);
+    }
+
+    // Authors read.
+    if (collection === 'authors') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'authors' });
+      if (result.status !== 200) return result;
+      const authors = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const articles = await rpc('newsroom_articles_read', { p_id: null });
+      const tally = tallyByAuthor(articles.body);
+      return { status: 200, body: { authors: authors.map((a) => ({ ...a, stories: tally.get(String(a.name).toLowerCase())?.stories || 0, published: tally.get(String(a.name).toLowerCase())?.published || 0 })) } };
+    }
+
+    // Full team list.
+    return rpc('newsroom_team_list');
+  }
+
+  // ------------------------------------------------------------------- mail
+  if (url.pathname === '/api/mail') {
+    if (url.searchParams.get('resource') === 'directory') return rpc('newsroom_mail_directory');
+    if (url.searchParams.get('counts') === '1') return rpc('newsroom_mail_counts');
+    if (method === 'GET') {
+      return rpc('newsroom_mail_list', {
+        p_box: url.searchParams.get('box') || 'inbox',
+        p_q: url.searchParams.get('q') || null,
+      });
+    }
+    const body = (payload || {}) as Record<string, unknown>;
+    if (method === 'POST') {
+      return rpc('newsroom_mail_save', {
+        p_id: body.id ? Number(body.id) : null,
+        p_to_email: body.to_email ?? null,
+        p_to_name: body.to_name ?? null,
+        p_subject: body.subject ?? null,
+        p_body: body.body ?? null,
+        p_cc_email: body.cc_email ?? null,
+        p_draft: body.draft === true,
+        p_draft_id: body.draft_id ? Number(body.draft_id) : null,
+        p_starred: null,
+        p_read: null,
+        p_archived: null,
+        p_deleted: null,
+        p_ids: null,
+      });
+    }
+    if (method === 'PUT') {
+      if (Array.isArray(body.ids)) {
+        return rpc('newsroom_mail_save', {
+          p_id: null, p_to_email: null, p_to_name: null, p_subject: null, p_body: null,
+          p_cc_email: null, p_draft: null, p_draft_id: null, p_starred: body.starred ?? null, p_read: body.read ?? null,
+          p_archived: body.archived === true, p_deleted: body.deleted === true,
+          p_ids: (body.ids as number[]).map(Number),
+        });
+      }
+      return rpc('newsroom_mail_save', {
+        p_id: body.id ? Number(body.id) : null,
+        p_to_email: body.to_email ?? null,
+        p_to_name: body.to_name ?? null,
+        p_subject: body.subject ?? null,
+        p_body: body.body ?? null,
+        p_cc_email: body.cc_email ?? null,
+        p_draft: body.draft === true,
+        p_draft_id: body.draft_id ? Number(body.draft_id) : null,
+        p_starred: body.starred ?? null,
+        p_read: body.read ?? null,
+        p_archived: body.archived === true,
+        p_deleted: body.deleted === true,
+        p_ids: null,
+      });
+    }
+    if (method === 'DELETE') {
+      return rpc('newsroom_mail_delete', {
+        p_id: body.id ? Number(body.id) : null,
+        p_ids: Array.isArray(body.ids) ? (body.ids as number[]).map(Number) : null,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ notes
+  if (url.pathname === '/api/notes') {
+    if (method === 'GET') return rpc('newsroom_notes_list', { p_q: url.searchParams.get('q') || null });
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_note_save', { p_id: null, p_title: String(body.title || ''), p_body: String(body.body || ''), p_pinned: false });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_note_save', { p_id: Number(body.id), p_title: String(body.title ?? ''), p_body: String(body.body ?? ''), p_pinned: body.pinned === true });
+    }
+    if (method === 'DELETE') return rpc('newsroom_note_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // -------------------------------------------------------------- reminders
+  if (url.pathname === '/api/reminders') {
+    if (method === 'GET') return rpc('newsroom_reminders_list');
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_reminder_save', { p_id: null, p_title: String(body.title || ''), p_note: String(body.note || ''), p_due_at: body.due_at ? new Date(String(body.due_at)).toISOString() : null, p_done: null });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_reminder_save', {
+        p_id: Number(body.id),
+        p_title: String(body.title ?? ''),
+        p_note: String(body.note ?? ''),
+        p_due_at: body.due_at ? new Date(String(body.due_at)).toISOString() : null,
+        p_done: body.done === true ? true : body.done === false ? false : null,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_reminder_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ----------------------------------------------------------- notifications
+  if (url.pathname === '/api/notifications') {
+    if (url.searchParams.get('resource') === 'prefs') {
+      if (method === 'GET') return rpc('newsroom_prefs_get');
+      if (method === 'PUT') {
+        const body = (payload || {}) as Record<string, unknown>;
+        return rpc('newsroom_prefs_save', {
+          p_email: String(body.email ?? ''),
+          p_notify_publish: body.notify_publish === true,
+          p_notify_review: body.notify_review === true,
+          p_notify_comments: body.notify_comments === true,
+          p_notify_schedule: body.notify_schedule === true,
+          p_notify_team: body.notify_team === true,
+          p_digest: String(body.digest ?? 'instant'),
+        });
+      }
+    }
+    if (url.searchParams.get('counts') === '1') return rpc('newsroom_notifications_counts');
+    if (method === 'GET') return rpc('newsroom_notifications_list');
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_notification_save', {
+        p_id: body.id ? Number(body.id) : null,
+        p_read: body.read === true || body.action === 'read_all' ? true : null,
+        p_action: (body.action as string) || null,
+      });
+    }
+  }
+
+  // -------------------------------------------------------------- interviews
+  if (url.pathname === '/api/interviews') {
+    if (method === 'GET') return rpc('newsroom_interviews_list', { p_q: url.searchParams.get('q') || null });
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_interview_save', {
+        p_id: null,
+        p_title: String(body.title || ''),
+        p_guest: String(body.guest || ''),
+        p_summary: String(body.summary || ''),
+        p_body: String(body.body || ''),
+        p_status: String(body.status || 'draft'),
+        p_audio_url: body.audio_url ? String(body.audio_url) : null,
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_interview_save', {
+        p_id: Number(body.id),
+        p_title: String(body.title ?? ''),
+        p_guest: String(body.guest ?? ''),
+        p_summary: String(body.summary ?? ''),
+        p_body: String(body.body ?? ''),
+        p_status: String(body.status ?? 'draft'),
+        p_audio_url: body.audio_url ? String(body.audio_url) : null,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_interview_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ---------------------------------------------------------- scheduler control
+  if (url.pathname === '/api/automations/scheduler') {
+    if (method === 'GET') return rpc('newsroom_scheduler_status');
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      if (body.enabled === true) return rpc('newsroom_set_scheduler_enabled', { p_enabled: true });
+      if (body.enabled === false) return rpc('newsroom_set_scheduler_enabled', { p_enabled: false });
+      return rpc('newsroom_run_scheduler_recorded');
+    }
+  }
+
+  // -------------------------------------------------------------- automations
+  if (url.pathname === '/api/automations') {
+    if (method === 'GET') {
+      if (url.searchParams.get('scheduler') === '1') return rpc('newsroom_scheduler_status');
+      return rpc('newsroom_automations_list');
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_automation_save', {
+        p_id: null,
+        p_name: String(body.name || ''),
+        p_kind: String(body.kind || 'schedule'),
+        p_config: (body.config as Record<string, unknown>) || {},
+        p_enabled: body.enabled !== false,
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_automation_save', {
+        p_id: Number(body.id),
+        p_name: String(body.name ?? ''),
+        p_kind: String(body.kind ?? 'schedule'),
+        p_config: (body.config as Record<string, unknown>) || {},
+        p_enabled: body.enabled !== false,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_automation_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // -------------------------------------------------------------------- tags
+  if (url.pathname === '/api/tags') {
+    if (method === 'GET') return rpc('newsroom_tags_list');
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_tag_rename', { p_from: String(body.from || ''), p_to: String(body.to || '') });
+    }
+    if (method === 'DELETE') return rpc('newsroom_tag_delete', { p_tag: String((payload as Record<string, unknown>).tag || '') });
+  }
+
+  // ------------------------------------------------------------- sections
+  if (url.pathname === '/api/sections') {
+    if (method === 'GET') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'sections' });
+      if (result.status !== 200) return result;
+      const sections = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const articles = await rpc('newsroom_articles_read', { p_id: null });
+      const counts = countBySection(articles.body);
+      return { status: 200, body: sections.map((s) => ({ ...s, count: counts.get(String(s.slug)) || 0 })) };
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_section_save', { p_id: null, p_label: String(body.label || ''), p_enabled: true, p_slug: slugify(String(body.label || '')), p_sort_order: null, p_action: null, p_ids: null });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      if (body.action === 'reorder') return rpc('newsroom_section_save', { p_id: null, p_label: null, p_enabled: null, p_slug: null, p_sort_order: null, p_action: 'reorder', p_ids: (body.ids as number[]).map(Number) });
+      return rpc('newsroom_section_save', {
+        p_id: Number(body.id), p_label: body.label ?? null, p_enabled: body.enabled ?? null,
+        p_slug: body.slug ?? null, p_sort_order: body.sort_order ?? null, p_action: null, p_ids: null,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_section_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // -------------------------------------------------------------- articles
+  if (url.pathname === '/api/articles' && method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (id !== null && (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id)))) return { status: 400, body: { error: 'Invalid story ID.' } };
+    const result = await rpc('newsroom_articles_read', { p_id: id === null ? null : Number(id) });
+    if (result.status !== 200 || id !== null) return result;
+    const all = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+    const counts: Record<string, number> = { total: all.length, draft: 0, review: 0, scheduled: 0, published: 0, hidden: 0 };
+    for (const row of all) { const key = String(row.status || ''); if (key in counts) counts[key]++; }
+    const status = url.searchParams.get('status');
+    const section = url.searchParams.get('section');
+    const author = url.searchParams.get('author');
+    const search = (url.searchParams.get('q') || '').toLowerCase();
+    const items = all.filter((row) => (!status || row.status === status) && (!section || row.section === section) && (!author || String(row.author_id) === author) && (!search || [row.headline, row.summary, row.author_name].some((v) => String(v || '').toLowerCase().includes(search))));
+    const limit = Number(url.searchParams.get('limit'));
+    return { status: 200, body: { items: limit > 0 ? items.slice(0, limit) : items, counts } };
+  }
+  if (method === 'POST' && url.pathname === '/api/articles') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { status: 400, body: { error: 'Invalid story.' } };
+    const patch = { ...(payload as Record<string, unknown>) };
+    delete patch.id;
+    delete patch.revision;
+    return rpc('newsroom_article_save', { p_patch: patch, p_expected_revision: null });
+  }
+  if (method === 'PUT' && url.pathname === '/api/articles') {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { status: 400, body: { error: 'Invalid story.' } };
+    const patch = { ...(payload as Record<string, unknown>) };
+    const revision = patch.revision;
+    delete patch.revision;
+    if (!Number.isSafeInteger(patch.id) || Number(patch.id) < 1) return { status: 400, body: { error: 'An existing story ID is required for an update.' } };
+    // The desk's editor no longer carries a revision, but the newsroom rejects
+    // an update without one — so read the story's current revision first.
+    let expected = Number.isSafeInteger(revision) && Number(revision) >= 1 ? Number(revision) : null;
+    if (expected === null) {
+      const current = await rpc('newsroom_articles_read', { p_id: Number(patch.id) });
+      if (current.status !== 200) return current;
+      const rev = Number((current.body as Record<string, unknown>).revision);
+      if (!Number.isSafeInteger(rev) || rev < 1) return { status: 409, body: { error: 'Reload the story before saving.' } };
+      expected = rev;
+    }
+    return rpc('newsroom_article_save', { p_patch: patch, p_expected_revision: expected });
+  }
+  if (method === 'DELETE' && url.pathname === '/api/articles') {
+    return rpc('newsroom_article_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // --------------------------------------------------------------- comments
+  if (url.pathname === '/api/comments') {
+    if (url.searchParams.get('counts') === '1') return rpc('newsroom_comments_counts');
+    if (method === 'GET') {
+      const result = await rpc('newsroom_comments_list');
+      if (result.status !== 200) return result;
+      const all = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const status = url.searchParams.get('status');
+      const items = !status || status === 'all' ? all : all.filter((c) => c.status === status);
+      return { status: 200, body: { items } };
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_comment_save', { p_id: Number(body.id), p_patch: { status: body.status } });
+    }
+    if (method === 'DELETE') return rpc('newsroom_comment_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // -------------------------------------------------------------- authors
+  if (url.pathname === '/api/team' && (url.searchParams.get('authors') === '1' || url.searchParams.get('resource') === 'authors')) {
+    if (method === 'GET') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'authors' });
+      if (result.status !== 200) return result;
+      const authors = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const articles = await rpc('newsroom_articles_read', { p_id: null });
+      const tally = tallyByAuthor(articles.body);
+      return { status: 200, body: { authors: authors.map((a) => ({ ...a, stories: tally.get(String(a.name).toLowerCase())?.stories || 0, published: tally.get(String(a.name).toLowerCase())?.published || 0 })) } };
+    }
+    if (method === 'POST') return rpc('newsroom_author_save', { p_id: null, p_patch: (payload || {}) as Record<string, unknown> });
+    if (method === 'PUT') return rpc('newsroom_author_save', { p_id: Number((payload as Record<string, unknown>).id), p_patch: (payload as Record<string, unknown>) });
+    if (method === 'DELETE') return rpc('newsroom_author_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ---------------------------------------------------------------- media
+  if (url.pathname === '/api/media') {
+    if (method === 'GET') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'media' });
+      if (result.status !== 200) return result;
+      const rows = Array.isArray(result.body) ? result.body as Array<Record<string, unknown>> : [];
+      const imageByName = new Map<string, string>();
+      for (const r of rows) {
+        if (String(r.kind) === 'image' && r.url) {
+          imageByName.set(String(r.file_name || ''), String(r.url));
+        }
+      }
+      const enriched = rows.map((r) => {
+        if (String(r.kind) === 'video' && r.file_name) {
+          const thumb = imageByName.get(`${r.file_name}.jpg`);
+          if (thumb) return { ...r, thumbnail: thumb };
+        }
+        return r;
+      });
+      return { status: 200, body: enriched };
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      // The desk sends the file itself; the newsroom-media edge function stores
+      // it in the shared newsroom's media bucket and registers the row.
+      if (body.fileBase64 && body.fileName) {
+        try {
+          const binary = atob(String(body.fileBase64));
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+          const file = new File([bytes], String(body.fileName), { type: String(body.contentType || 'application/octet-stream') });
+          const asset = await uploadMedia(file);
+          return { status: 200, body: asset };
+        } catch (e) {
+          return { status: 500, body: { error: e instanceof Error ? e.message : 'The upload failed.' } };
+        }
+      }
+      // Otherwise the caller is registering a file that already has a URL.
+      // Map camelCase fields from the client to the snake_case RPC expected fields.
+      return rpc('newsroom_media_save', {
+        p_id: null,
+        p_patch: {
+          url: (body.url as string) || '',
+          file_name: (body.fileName as string) || (body.file_name as string) || '',
+          content_type: (body.contentType as string) || (body.content_type as string) || '',
+          alt: (body.alt as string) || '',
+          kind: (body.kind as string) || 'image',
+          size: (body.size as number) ?? null,
+        },
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_media_save', { p_id: Number(body.id), p_patch: { alt: body.alt ?? '' } });
+    }
+    if (method === 'DELETE') return rpc('newsroom_media_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ------------------------------------------------------------------- ads
+  if (url.pathname === '/api/ads') {
+    if (method === 'GET') return rpc('newsroom_collection_read', { p_collection: 'ads' });
+    if (method === 'PUT') {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { status: 400, body: { error: 'Invalid advert.' } };
+      const { id, revision, ...patch } = payload as Record<string, unknown>;
+      if (!Number.isSafeInteger(id) || Number(id) < 1) return { status: 400, body: { error: 'An existing advert ID is required.' } };
+      // The desk does not carry a revision; read the advert's current one first.
+      let expected = Number.isSafeInteger(revision) && Number(revision) >= 1 ? Number(revision) : null;
+      if (expected === null) {
+        const current = await rpc('newsroom_collection_read', { p_collection: 'ads' });
+        if (current.status !== 200) return current;
+        const row = (Array.isArray(current.body) ? current.body : []).find((r) => Number((r as Record<string, unknown>).id) === Number(id)) as Record<string, unknown> | undefined;
+        const rev = row ? Number(row.revision) : NaN;
+        if (!Number.isSafeInteger(rev) || rev < 1) return { status: 409, body: { error: 'Reload this advert before saving.' } };
+        expected = rev;
+      }
+      return rpc('newsroom_ad_save', { p_id: Number(id), p_patch: patch, p_expected_revision: expected });
+    }
+    if (method === 'POST') {
+      // Every advert in the newsroom is one of the slots on the front page;
+      // the desk edits those in place rather than inventing new placements.
+      return { status: 501, body: { error: 'Creating adverts is not connected. Use an existing slot.' } };
+    }
+  }
+
+  // --------------------------------------------------------------- settings
+  if (url.pathname === '/api/settings') {
+    if (url.searchParams.get('resource') === 'homepage') {
+      const [sections, settings, articles] = await Promise.all([
+        rpc('newsroom_collection_read', { p_collection: 'sections' }),
+        rpc('newsroom_collection_read', { p_collection: 'settings' }),
+        rpc('newsroom_articles_read', { p_id: null }),
+      ]);
+      for (const result of [sections, settings, articles]) if (result.status !== 200) return result;
+      if (![sections.body, settings.body, articles.body].every(Array.isArray)) return { status: 502, body: { error: 'Invalid homepage data received.' } };
+      const setting = (settings.body as Record<string, unknown>[]).find((row) => row.key === 'homepage');
+      const blocks = resolveHomepageBlocks(sections.body as Record<string, unknown>[], settings.body as Record<string, unknown>[], articles.body as Record<string, unknown>[]);
+      const revision = setting && Number.isSafeInteger(setting.revision) && Number(setting.revision) >= 1 ? Number(setting.revision) : 1;
+      return { status: 200, body: blocks.map((block) => ({ ...block, revision })) };
+    }
+    if (method === 'GET') {
+      const result = await rpc('newsroom_collection_read', { p_collection: 'settings' });
+      if (result.status !== 200) return result;
+      if (!Array.isArray(result.body)) return { status: 502, body: { error: 'Invalid settings data received.' } };
+      const entries = result.body as Array<{ key: string; value: unknown; revision?: number }>;
+      return { status: 200, body: { ...Object.fromEntries(entries.map((entry) => [entry.key, entry.value])), _revisions: Object.fromEntries(entries.map((entry) => [entry.key, entry.revision])) } };
+    }
+    if (method === 'PUT') {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { status: 400, body: { error: 'Invalid setting.' } };
+      const { key, value, revision } = payload as Record<string, unknown>;
+      if (!key) return { status: 400, body: { error: 'Missing setting key.' } };
+      // Homepage blocks carry a story count for display only; the newsroom
+      // accepts just the id and the switch, and recomputes the counts itself.
+      let stored = value;
+      if (String(key) === 'homepage' && stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        const blocks = (stored as Record<string, unknown>).blocks;
+        if (Array.isArray(blocks)) {
+          stored = {
+            blocks: blocks.map((block) =>
+              block && typeof block === 'object' && !Array.isArray(block)
+                ? { id: (block as Record<string, unknown>).id, enabled: (block as Record<string, unknown>).enabled !== false }
+                : block,
+            ),
+          };
+        }
+      }
+      // The desk does not carry a revision; read the setting's current one first.
+      let expected = Number.isSafeInteger(revision) && Number(revision) >= 1 ? Number(revision) : null;
+      if (expected === null) {
+        const current = await rpc('newsroom_collection_read', { p_collection: 'settings' });
+        if (current.status !== 200) return current;
+        const row = (Array.isArray(current.body) ? current.body : []).find((r) => (r as Record<string, unknown>).key === String(key)) as Record<string, unknown> | undefined;
+        const rev = row ? Number(row.revision) : NaN;
+        if (!Number.isSafeInteger(rev) || rev < 1) return { status: 409, body: { error: 'Reload this setting before saving.' } };
+        expected = rev;
+      }
+      const saved = await rpc('newsroom_setting_save', { p_key: String(key), p_value: stored, p_expected_revision: expected });
+      if (saved.status !== 200) return saved;
+      // The desk expects the whole settings map back, with every revision.
+      const all = await rpc('newsroom_collection_read', { p_collection: 'settings' });
+      if (all.status !== 200) return all;
+      if (!Array.isArray(all.body)) return { status: 502, body: { error: 'Invalid settings data received.' } };
+      const entries = all.body as Array<{ key: string; value: unknown; revision?: number }>;
+      return {
+        status: 200,
+        body: {
+          ...Object.fromEntries(entries.map((entry) => [entry.key, entry.value])),
+          _revisions: Object.fromEntries(entries.map((entry) => [entry.key, entry.revision])),
+        },
+      };
+    }
+  }
+
+  // ------------------------------------------------------------- email accts
+  if (url.pathname === '/api/email-accounts') {
+    if (method === 'GET') return rpc('newsroom_email_accounts_list');
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_email_account_save', {
+        p_id: null, p_local_part: String(body.local_part || ''), p_display_name: String(body.display_name || ''),
+        p_forward_to_user_id: body.forward_to_user_id ? String(body.forward_to_user_id) : null, p_active: true,
+        p_password: body.password ? String(body.password) : null,
+      });
+    }
+    if (method === 'PUT') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_email_account_save', {
+        p_id: Number(body.id), p_local_part: body.local_part ?? null, p_display_name: body.display_name ?? null,
+        p_forward_to_user_id: body.forward_to_user_id ? String(body.forward_to_user_id) : null,
+        p_active: body.active === true ? true : body.active === false ? false : null,
+        p_password: body.password ? String(body.password) : null,
+      });
+    }
+    if (method === 'DELETE') return rpc('newsroom_email_account_delete', { p_id: Number((payload as Record<string, unknown>).id) });
+  }
+
+  // ------------------------------------------------------------- subscriptions
+  if (url.pathname === '/api/subscriptions') {
+    if (method === 'GET') return rpc('newsroom_subscriptions_list');
+    if (method === 'DELETE') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_subscription_save', {
+        p_email: String(body.email || ''), p_status: 'unsubscribe',
+      });
+    }
+  }
+
+  // ----------------------------------------------------------------- reports
+  if (url.pathname === '/api/reports') {
+    if (method === 'GET') {
+      const reportType = url.searchParams.get('type') || 'activity';
+      const days = Number(url.searchParams.get('days')) || 7;
+      const since = url.searchParams.get('since');
+      return rpc('newsroom_report_generate', {
+        p_report_type: reportType,
+        p_days: days,
+        p_since: since || null,
+      });
+    }
+    if (method === 'POST') {
+      const body = (payload || {}) as Record<string, unknown>;
+      return rpc('newsroom_report_email', {
+        p_to_email: String(body.to_email || body.email || ''),
+        p_report_type: String(body.report_type || body.type || 'activity'),
+        p_days: Number(body.days) || 7,
+        p_body: String(body.body || ''),
+      });
+    }
+  }
+
+  // --------------------------------------------------------------- analytics
+  if (url.pathname === '/api/dashboard') {
+    const days = Number(url.searchParams.get('days')) || 7;
+    return rpc('newsroom_analytics', { p_days: days });
+  }
+
+  // ------------------------------------------------------------------ track
+  if (url.pathname === '/api/track' && method === 'POST') {
+    const body = (payload || {}) as Record<string, unknown>;
+    const articleId = body.article_id ?? body.id;
+    return rpc('newsroom_track', {
+      p_article_id: articleId ? Number(articleId) : null,
+      p_path: String(body.path || body.page_path || ''),
+      p_kind: String(body.kind || 'view'),
+    });
+  }
+
+  // ---------------------------------------------------------------- public
+  if (url.pathname === '/api/public') {
+    // The Supabase newsroom-public edge function serves every public resource
+    // (reads + comment/contact/view writes). Call it directly so the CMS's
+    // own /api/public calls work without depending on a Vercel deploy.
+    // The edge function takes the resource as a query param, not a path.
+    const edgeUrl = `${NEWSROOM_URL}/functions/v1/newsroom-public${url.search}`;
+    const response = await fetch(edgeUrl, {
+      method,
+      headers: { Accept: 'application/json', ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
+      cache: 'no-store',
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  if (collection) {
+    const result = await rpc('newsroom_collection_read', { p_collection: collection });
+    if (result.status !== 200) return result;
+    if (collection === 'comments') return { status: 200, body: { items: result.body } };
+    return result;
+  }
+
+  return { status: 501, body: { error: 'This feature is not yet connected to Supabase.' } };
+}
+
+/** Team writes go through the newsroom-team edge function (auth admin ops). */
+async function teamEdge(method: string, path: string, payload?: unknown): Promise<{ status: number; body: unknown }> {
+  const url = new URL(`${NEWSROOM_URL}/functions/v1/newsroom-team`);
+  const token = await newsroomClient().auth.getSession().then((s) => s.data.session?.access_token).catch(() => null);
+  const response = await fetch(url, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: token ? `Bearer ${token}` : '',
+      apikey: NEWSROOM_PUBLISHABLE_KEY,
+    },
+    body: payload !== undefined ? JSON.stringify(payload) : undefined,
+  });
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+
+function slugify(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+function tallyByAuthor(articles: unknown): Map<string, { stories: number; published: number }> {
+  const tally = new Map<string, { stories: number; published: number }>();
+  const rows = Array.isArray(articles) ? articles as Array<Record<string, unknown>> : [];
+  for (const a of rows) {
+    const name = String(a.author_name || '').trim().toLowerCase();
+    if (!name) continue;
+    const entry = tally.get(name) || { stories: 0, published: 0 };
+    entry.stories += 1;
+    if (a.status === 'published') entry.published += 1;
+    tally.set(name, entry);
+  }
+  return tally;
+}
+
+function countBySection(articles: unknown): Map<string, number> {
+  const counts = new Map<string, number>();
+  const rows = Array.isArray(articles) ? articles as Array<Record<string, unknown>> : [];
+  for (const a of rows) {
+    if (a.status !== 'published' || typeof a.section !== 'string') continue;
+    if (a.publish_at) {
+      const at = Date.parse(String(a.publish_at));
+      if (!Number.isFinite(at) || at > Date.now()) continue;
+    }
+    counts.set(a.section, (counts.get(a.section) || 0) + 1);
+  }
+  return counts;
+}

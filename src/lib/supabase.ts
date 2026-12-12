@@ -1,17 +1,26 @@
-// Stand-in for the Supabase auth client. The real CMS (this repository,
-// unmodified) signs in through Supabase Auth and calls Postgres via
-// Supabase; this static build has no server, so sign-in is checked against
-// the seeded newsroom accounts in localStore.ts and the "session" is a
-// token kept in localStorage. AuthContext.tsx and googleAuth.ts talk to
-// this object exactly as they would the real `@supabase/supabase-js`
-// client, so neither file needed to change.
+// Sign-in for the newsroom desk.
+//
+// The desk talks to the real Supabase newsroom behind cms.180news.co.za when
+// it answers: sessions, team roles and every save then live in the shared
+// newsroom, which is what the news app reads. When Supabase cannot be reached
+// — offline, or an account that only exists here — the browser-local demo
+// accounts keep the desk usable, exactly as before.
+//
+// AuthContext.tsx and googleAuth.ts talk to this object exactly as they would
+// the real `@supabase/supabase-js` client, so neither file needed to change.
 import type { Session, User } from '@supabase/supabase-js';
+import { newsroomClient } from './newsroomReal';
 import { getStore, save } from './localStore';
 
 const SESSION_KEY = 'cms180_demo_session_v1';
 
 type Listener = (event: string, session: Session | null) => void;
 const listeners = new Set<Listener>();
+
+/** The demo sessions this browser makes up; real ones are Supabase JWTs. */
+function isDemoToken(token: string | null | undefined): boolean {
+  return !token || token.startsWith('demo-token-');
+}
 
 function buildSession(userId: string, email: string): Session {
   const now = Math.floor(Date.now() / 1000);
@@ -56,17 +65,72 @@ function notify(event: string, session: Session | null) {
   for (const l of listeners) l(event, session);
 }
 
+/** The real newsroom client, or null when it cannot even be constructed. */
+function newsroom() {
+  try {
+    return newsroomClient();
+  } catch {
+    return null;
+  }
+}
+
 const auth = {
   async getSession() {
+    // A real session (kept fresh by supabase-js) comes first; the demo session
+    // is what is left when there is no signed-in newsroom account.
+    const client = newsroom();
+    if (client) {
+      try {
+        const { data, error } = await client.auth.getSession();
+        if (!error && data.session) return { data: { session: data.session }, error: null as { message: string } | null };
+      } catch {
+        /* newsroom unreachable — fall through to the demo session */
+      }
+    }
     return { data: { session: readSession() }, error: null as { message: string } | null };
   },
 
   onAuthStateChange(cb: Listener) {
     listeners.add(cb);
-    return { data: { subscription: { unsubscribe: () => listeners.delete(cb) } } };
+    let unsubscribeReal = () => {};
+    const client = newsroom();
+    if (client) {
+      try {
+        const { data } = client.auth.onAuthStateChange((event, session) => cb(event, session));
+        unsubscribeReal = data.subscription.unsubscribe;
+      } catch {
+        /* demo events only */
+      }
+    }
+    return {
+      data: {
+        subscription: {
+          unsubscribe: () => {
+            unsubscribeReal();
+            listeners.delete(cb);
+          },
+        },
+      },
+    };
   },
 
   async signInWithPassword({ email, password }: { email: string; password: string }) {
+    // The shared newsroom first: a real account signs in there, and every save
+    // from then on reaches the desk the news app reads.
+    const client = newsroom();
+    if (client) {
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (!error && data.session) {
+          notify('SIGNED_IN', data.session);
+          save();
+          return { data: { session: data.session, user: data.user }, error: null as { message: string } | null };
+        }
+      } catch {
+        /* newsroom unreachable — the local accounts still work */
+      }
+    }
+    // Browser-local demo accounts: the desk stays usable offline.
     const store = getStore();
     const cleanEmail = email.trim().toLowerCase();
     const cred = store.authUsers.find((u) => u.email.toLowerCase() === cleanEmail);
@@ -80,13 +144,38 @@ const auth = {
   },
 
   async signOut() {
+    const client = newsroom();
+    if (client) {
+      try {
+        await client.auth.signOut();
+      } catch {
+        /* nothing to sign out of */
+      }
+    }
     writeSession(null);
     notify('SIGNED_OUT', null);
     return { error: null };
   },
 
-  async setSession({ access_token }: { access_token: string; refresh_token: string }) {
-    const userId = access_token.startsWith('demo-token-') ? access_token.slice('demo-token-'.length) : null;
+  async setSession({ access_token, refresh_token }: { access_token: string; refresh_token: string }) {
+    // Google sign-in hands over a real Supabase session.
+    if (!isDemoToken(access_token)) {
+      const client = newsroom();
+      if (client) {
+        try {
+          const { data, error } = await client.auth.setSession({ access_token, refresh_token });
+          if (!error && data.session) {
+            notify('SIGNED_IN', data.session);
+            save();
+            return { data: { session: data.session }, error: null as { message: string } | null };
+          }
+        } catch {
+          /* fall through to the demo interpretation below */
+        }
+      }
+      return { data: { session: null }, error: { message: 'Invalid session token' } };
+    }
+    const userId = access_token.slice('demo-token-'.length);
     const store = getStore();
     const member = userId ? store.team.find((m) => m.user_id === userId) : null;
     if (!member) return { data: { session: null }, error: { message: 'Invalid session token' } };

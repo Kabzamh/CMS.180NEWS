@@ -1,5 +1,6 @@
 import supabase from './supabase';
 import { mockRequest } from './mockApi';
+import { newsroomReadPreview } from './newsroomReadPreview';
 
 export class ApiError extends Error {
   status: number;
@@ -45,23 +46,42 @@ function notifySiteChangedIfNeeded(path: string, method: string) {
   }
 }
 
-// Every /api/* call in this app is served from mockApi.ts — a browser-side
-// stand-in for the Vercel functions in /api that mirrors their routes and
-// rules against the localStorage-backed store in localStore.ts. See
-// src/lib/localStore.ts for the seed data and src/lib/mockApi.ts for the
-// route handlers.
+// Two backends behind one call:
+//
+// - Signed in to the shared newsroom (Supabase): every route is resolved by
+//   newsroomReadPreview against the newsroom RPCs, so what happens on this
+//   desk is what the news app and every other device see. The RPCs enforce
+//   the newsroom role model (owner / editor / writer), so they — not this
+//   client — are the permission boundary.
+// - Otherwise: the browser-local demo store in mockApi.ts, which mirrors the
+//   same routes against localStore.ts, so the desk still works offline and
+//   on accounts that only exist in this browser.
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token ?? null;
   const method = opts.method ?? 'GET';
 
-  await new Promise((resolve) => setTimeout(resolve, 90));
+  let token: string | null = null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    token = data.session?.access_token ?? null;
+  } catch {
+    token = null;
+  }
+  const liveNewsroom = !!token && !token.startsWith('demo-token-');
 
   let result: { status: number; body: unknown };
-  try {
-    result = await mockRequest(method, path, opts.body, token);
-  } catch (e) {
-    throw new ApiError(e instanceof Error ? e.message : 'Something went wrong.', 500);
+  if (liveNewsroom) {
+    try {
+      result = await newsroomReadPreview(method, path, opts.body);
+    } catch (e) {
+      throw new ApiError(e instanceof Error ? e.message : 'The newsroom could not be reached.', 503);
+    }
+  } else {
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    try {
+      result = await mockRequest(method, path, opts.body, token);
+    } catch (e) {
+      throw new ApiError(e instanceof Error ? e.message : 'Something went wrong.', 500);
+    }
   }
 
   if (result.status < 200 || result.status >= 300) {
