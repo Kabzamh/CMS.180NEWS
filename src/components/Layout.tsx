@@ -31,6 +31,8 @@ import {
   AlarmClock,
   Mic,
   Workflow,
+  ChartColumn,
+  ScrollText,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -73,6 +75,7 @@ const nav = [
       { to: '/homepage', label: 'Homepage sections', icon: Home, roles: ['owner', 'editor'] as const },
       { to: '/ads', label: 'Ads control', icon: Megaphone, roles: ['owner', 'editor'] as const },
       { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+      { to: '/reports', label: 'Reports', icon: ChartColumn, roles: ['owner', 'editor'] as const },
       { to: '/settings', label: 'Settings', icon: Settings, roles: ['owner', 'editor'] as const },
     ],
   },
@@ -80,6 +83,7 @@ const nav = [
     group: 'People',
     items: [
       { to: '/users', label: 'Users and roles', icon: UserCog, roles: ['owner'] as const },
+      { to: '/records', label: 'Backups and audit log', icon: ScrollText, roles: ['owner'] as const },
       { to: '/account', label: 'Your account', icon: User },
     ],
   },

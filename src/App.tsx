@@ -16,6 +16,8 @@ import Authors from './pages/Authors';
 import Homepage from './pages/Homepage';
 import Ads from './pages/Ads';
 import Analytics from './pages/Analytics';
+import Reports from './pages/Reports';
+import Logs from './pages/Logs';
 import Settings from './pages/Settings';
 import Users from './pages/Users';
 import Account from './pages/Account';
@@ -72,6 +74,8 @@ export default function App() {
             <Route path="homepage" element={<Homepage />} />
             <Route path="ads" element={<Ads />} />
             <Route path="analytics" element={<Analytics />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="records" element={<Logs />} />
             <Route path="settings" element={<Settings />} />
             <Route path="users" element={<Users />} />
             <Route path="account" element={<Account />} />
