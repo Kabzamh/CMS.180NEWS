@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { MAIL, chime, deviceAlerts, mailPath, type MailSummary, type SyncResult } from '../lib/mail';
-import { useToast } from '../components/ui';
+import { NewMailDialog } from '../components/NewMailDialog';
 import { useMember } from './AuthContext';
 
 interface MailState extends MailSummary {
@@ -26,10 +26,11 @@ const POLL_MS = 30000;
  */
 export function MailProvider({ children }: { children: ReactNode }) {
   const member = useMember();
-  const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [summary, setSummary] = useState<MailSummary>(EMPTY);
+  /** Fresh mail waiting in the pop-up; null once dismissed or opened. */
+  const [incoming, setIncoming] = useState<MailSummary['recent'] | null>(null);
   const seenKey = `180news-cms:mail-seen:${member.id}`;
   const tick = useRef(0);
 
@@ -59,7 +60,9 @@ export function MailProvider({ children }: { children: ReactNode }) {
       const one = fresh.length === 1 ? fresh[0] : null;
       const title = one ? (one.kind === 'alert' ? one.subject : `New message from ${one.from}`) : `${fresh.length} new in Mail`;
       const text = one ? (one.kind === 'alert' ? 'A new alert in Mail.' : one.subject) : fresh.map((r) => r.subject).join(' · ');
-      toast(one ? (one.kind === 'alert' ? `Alert: ${one.subject}` : `New message from ${one.from}: ${one.subject}`) : `${fresh.length} new messages and alerts in Mail.`);
+      // The pop-up window carries the announcement now — Read, Create and
+      // dismissal live on it, so the plain toast would be double reporting.
+      setIncoming(fresh);
 
       const device = deviceAlerts();
       if (device.sound) chime();
@@ -76,7 +79,7 @@ export function MailProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [navigate, seenKey, toast],
+    [navigate, seenKey],
   );
 
   const load = useCallback(async () => {
@@ -161,7 +164,29 @@ export function MailProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [total, location.pathname]);
 
-  return <MailContext.Provider value={{ ...summary, total, refresh, imports, checkMailbox }}>{children}</MailContext.Provider>;
+  return (
+    <MailContext.Provider value={{ ...summary, total, refresh, imports, checkMailbox }}>
+      {children}
+      {incoming && (
+        <NewMailDialog
+          items={incoming}
+          onRead={(it) => {
+            setIncoming(null);
+            navigate(mailPath(it));
+          }}
+          onCreate={() => {
+            setIncoming(null);
+            navigate('/mail?compose=1');
+          }}
+          onOpenMail={() => {
+            setIncoming(null);
+            navigate('/mail');
+          }}
+          onDismiss={() => setIncoming(null)}
+        />
+      )}
+    </MailContext.Provider>
+  );
 }
 
 export const useMail = () => useContext(MailContext);

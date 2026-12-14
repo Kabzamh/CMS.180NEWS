@@ -7,6 +7,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { api, ApiError, errMsg } from '../lib/api';
 import { useDebounced } from '../hooks/useLoad';
+import { useSearchParams } from 'react-router-dom';
 import {
   Card, Button, Select, Spinner, ErrorBox, Toast, Empty, fmtDate, cn,
 } from '../components/ui';
@@ -109,7 +110,7 @@ export default function MailPage() {
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [directory.data]);
 
-  const items = list.data?.items || [];
+  const items = useMemo(() => list.data?.items || [], [list.data]);
   const selected = items.find((m) => m.id === selectedId) || null;
   const flash = (msg: string) => {
     setToast(msg);
@@ -143,6 +144,44 @@ export default function MailPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedId]);
+
+  // Deep links from the new-mail pop-up and desktop notifications:
+  // /mail?folder=inbox&m=123 opens the reading popup, ?compose=1 starts a
+  // new message. The parameters are spent in one pass, so navigating here
+  // again with fresh ones still works.
+  const [params, setParams] = useSearchParams();
+  const pendingOpen = useRef<number | null>(null);
+  useEffect(() => {
+    const folder = params.get('folder');
+    const m = params.get('m');
+    const composeParam = params.get('compose');
+    // Deep links arrive from outside; adopting the folder the URL asks for
+    // is the one sync setState here — React's own URL-to-state pattern.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (folder && FOLDERS.some((f) => f.id === folder) && folder !== box) setBox(folder as Box);
+    if (m && /^\d+$/.test(m)) pendingOpen.current = Number(m);
+    if (composeParam === '1') {
+      setToEmail('');
+      setSubject('');
+      setBody('');
+      setDraftId(null);
+      setFields({});
+      setCompose(true);
+      setComposeMinimized(false);
+      setSelectedId(null);
+    }
+    if (folder || m || composeParam) setParams(new URLSearchParams(), { replace: true });
+  }, [params, box, setParams]);
+
+  // The message may be in a folder that only just started loading; open it
+  // once the list has settled, or give up cleanly if it is not there.
+  useEffect(() => {
+    if (pendingOpen.current == null || list.loading || !list.data) return;
+    const target = pendingOpen.current;
+    pendingOpen.current = null;
+    const found = items.find((m) => m.id === target);
+    if (found) setSelectedId(found.id);
+  }, [list.loading, list.data, items]);
 
   // Autosave to Drafts while composing — the same quiet background save
   // Gmail does the moment you start typing a message.

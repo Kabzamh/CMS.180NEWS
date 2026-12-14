@@ -232,4 +232,5 @@ export function chime() {
 }
 
 /** Where a message opens in the CMS. */
-export const mailPath = (item: { id: number; kind: 'mail' | 'alert' }) => `/mail/${item.kind === 'alert' ? 'alerts' : 'inbox'}?m=${item.id}`;
+/** Where a message lives: the Mail page reads ?m= and opens the reading popup. */
+export const mailPath = (item: { id: number; kind: 'mail' | 'alert' }) => `/mail?m=${item.id}`;
