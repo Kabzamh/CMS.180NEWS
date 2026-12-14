@@ -272,13 +272,15 @@ export default function Layout() {
       </nav>
 
       <div className="space-y-0.5 border-t border-line/60 p-2.5">
-        <Link
-          to="/site"
+        <a
+          href="https://www.180news.co.za"
+          target="_blank"
+          rel="noreferrer"
           onClick={() => setOpen(false)}
           className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[14.5px] font-semibold text-navy hover:bg-navy-tint"
         >
           <ExternalLink className="h-[17px] w-[17px]" /> Open news app
-        </Link>
+        </a>
         <button
           type="button"
           onClick={() => signOut()}
