@@ -46,7 +46,14 @@ function buildSession(userId: string, email: string): Session {
 function readSession(): Session | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
+    const session = raw ? (JSON.parse(raw) as Session) : null;
+    // The owner@ demo profile is retired: any device still holding its
+    // session is signed out of it on the next read, not just refused at login.
+    if (session?.user?.email?.toLowerCase() === 'owner@180news.co.za') {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return session;
   } catch {
     return null;
   }
