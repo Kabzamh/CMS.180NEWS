@@ -23,7 +23,7 @@ export const demoSeed = {
       "views": 1192,
       "created_at": "2026-11-24T15:20:00+00:00",
       "updated_at": "2026-11-24T14:34:28.508+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 19,
@@ -46,7 +46,7 @@ export const demoSeed = {
       "views": 1184,
       "created_at": "2026-11-24T15:10:00+00:00",
       "updated_at": "2026-11-24T14:33:32.981+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 17,
@@ -69,7 +69,7 @@ export const demoSeed = {
       "views": 1176,
       "created_at": "2026-11-24T15:00:00+00:00",
       "updated_at": "2026-11-24T14:31:49.626+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 18,
@@ -92,7 +92,7 @@ export const demoSeed = {
       "views": 1168,
       "created_at": "2026-11-24T14:40:00+00:00",
       "updated_at": "2026-11-24T14:30:33.76+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 16,
@@ -115,7 +115,7 @@ export const demoSeed = {
       "views": 1015,
       "created_at": "2026-11-24T14:28:53.617+00:00",
       "updated_at": "2026-11-24T14:28:53.617+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 15,
@@ -138,7 +138,7 @@ export const demoSeed = {
       "views": 1007,
       "created_at": "2026-11-24T08:58:45.552+00:00",
       "updated_at": "2026-11-24T14:41:07.565+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 14,
@@ -161,7 +161,7 @@ export const demoSeed = {
       "views": 999,
       "created_at": "2026-11-23T20:38:03.304+00:00",
       "updated_at": "2026-11-23T20:38:03.304+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 13,
@@ -184,7 +184,7 @@ export const demoSeed = {
       "views": 991,
       "created_at": "2026-11-23T14:45:12.632+00:00",
       "updated_at": "2026-11-23T14:45:12.632+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 12,
@@ -207,7 +207,7 @@ export const demoSeed = {
       "views": 983,
       "created_at": "2026-11-23T14:36:32.53+00:00",
       "updated_at": "2026-11-23T14:47:49.821+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 11,
@@ -230,7 +230,7 @@ export const demoSeed = {
       "views": 830,
       "created_at": "2026-11-22T23:16:01.719+00:00",
       "updated_at": "2026-11-23T06:45:48.311+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 10,
@@ -253,7 +253,7 @@ export const demoSeed = {
       "views": 822,
       "created_at": "2026-11-22T21:39:42.575+00:00",
       "updated_at": "2026-11-22T21:39:42.575+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 9,
@@ -276,7 +276,7 @@ export const demoSeed = {
       "views": 814,
       "created_at": "2026-11-22T20:07:01.159+00:00",
       "updated_at": "2026-11-22T20:09:12.454+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 8,
@@ -299,7 +299,7 @@ export const demoSeed = {
       "views": 806,
       "created_at": "2026-11-22T19:13:43.009+00:00",
       "updated_at": "2026-11-22T19:17:38.124+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 6,
@@ -322,7 +322,7 @@ export const demoSeed = {
       "views": 798,
       "created_at": "2026-11-21T16:36:20.434+00:00",
       "updated_at": "2026-11-22T19:17:06.233+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 5,
@@ -345,7 +345,7 @@ export const demoSeed = {
       "views": 645,
       "created_at": "2026-11-21T15:30:00+00:00",
       "updated_at": "2026-11-22T08:52:39.772+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 4,
@@ -368,7 +368,7 @@ export const demoSeed = {
       "views": 637,
       "created_at": "2026-11-21T15:20:00+00:00",
       "updated_at": "2026-11-22T19:17:02.276+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 3,
@@ -391,7 +391,7 @@ export const demoSeed = {
       "views": 629,
       "created_at": "2026-11-21T14:46:22.345+00:00",
       "updated_at": "2026-11-22T19:16:57.06+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 2,
@@ -414,7 +414,7 @@ export const demoSeed = {
       "views": 621,
       "created_at": "2026-11-21T02:22:08.245+00:00",
       "updated_at": "2026-11-22T08:51:57.006+00:00",
-      "created_by": "demo-owner"
+      "created_by": "demo-editor"
     },
     {
       "id": 9001,
@@ -642,20 +642,11 @@ export const demoSeed = {
   ],
   "team": [
     {
-      "id": 1,
-      "user_id": "demo-owner",
-      "name": "Kabelo Zwelibuyile Hlongwane",
-      "email": "owner@180news.co.za",
-      "role": "owner",
-      "active": true,
-      "created_at": "2026-01-10T08:00:00.000Z"
-    },
-    {
       "id": 2,
       "user_id": "demo-editor",
       "name": "Thandi Mokoena",
       "email": "editor@180news.co.za",
-      "role": "editor",
+      "role": "owner",
       "active": true,
       "created_at": "2026-02-12T08:00:00.000Z"
     },
@@ -1280,7 +1271,7 @@ export const demoSeed = {
     }
   ],
   "prefs": {
-    "email": "owner@180news.co.za",
+    "email": "editor@180news.co.za",
     "notify_publish": true,
     "notify_review": true,
     "notify_comments": true,

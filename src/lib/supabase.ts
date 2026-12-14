@@ -133,6 +133,11 @@ const auth = {
     // Browser-local demo accounts: the desk stays usable offline.
     const store = getStore();
     const cleanEmail = email.trim().toLowerCase();
+    // The owner@ demo profile is retired: even browsers that still hold it in
+    // local storage must not sign in with it.
+    if (cleanEmail === 'owner@180news.co.za') {
+      return { data: { session: null, user: null }, error: { message: 'This account has been disabled. Sign in with your newsroom account instead.' } };
+    }
     const cred = store.authUsers.find((u) => u.email.toLowerCase() === cleanEmail);
     if (!cred || cred.password !== password) {
       return { data: { session: null, user: null }, error: { message: 'Invalid login credentials' } };

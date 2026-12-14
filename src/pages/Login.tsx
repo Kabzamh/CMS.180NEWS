@@ -81,7 +81,7 @@ export default function Login() {
     const f: Record<string, string> = {};
     if (!email.trim()) f.email = 'Enter your email address.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-      f.email = 'Enter a valid email address, for example owner@180news.co.za.';
+      f.email = 'Enter a valid email address, for example admin@180news.co.za.';
     }
     if (!password) f.password = 'Enter your password.';
     setFields(f);
@@ -269,47 +269,6 @@ export default function Login() {
             >
               Sign in with Google
             </Button>
-
-            <div className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm">
-              <p className="font-bold text-ink">Owner desk account</p>
-              <p className="mt-1 text-[13.5px] text-muted">
-                Kabelo Zwelibuyile Hlongwane — full publish, layout, ads, analytics and media access. A newsroom account
-                (for example admin@180news.co.za) signs in the same way when the shared newsroom is reachable; this local
-                account works offline.
-              </p>
-              <dl className="mt-2 space-y-1 text-[13.5px]">
-                <div className="flex gap-2">
-                  <dt className="w-20 text-muted">Owner</dt>
-                  <dd className="font-bold text-ink">Kabelo Zwelibuyile Hlongwane</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-20 text-muted">Sign-in</dt>
-                  <dd className="font-bold break-all text-ink">owner@180news.co.za</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-20 text-muted">Contact</dt>
-                  <dd className="font-bold break-all text-ink">zweli@180news.co.za</dd>
-                </div>
-                <div className="flex gap-2">
-                  <dt className="w-20 text-muted">Password</dt>
-                  <dd className="font-bold text-ink">newsroom180</dd>
-                </div>
-              </dl>
-              <Button
-                type="button"
-                variant="navy"
-                size="sm"
-                className="mt-3"
-                onClick={() => {
-                  setEmail('owner@180news.co.za');
-                  setPassword('newsroom180');
-                  setFields({});
-                  setError(null);
-                }}
-              >
-                Fill these in
-              </Button>
-            </div>
 
             <p className="mt-6 text-center text-sm text-muted lg:hidden">
               <Link to="/site" className="font-bold text-navy hover:underline">
