@@ -49,7 +49,7 @@ export function NewMailDialog({
       onClick={onDismiss}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-paper shadow-2xl"
+        className="flex max-h-[92vh] w-[96vw] max-w-7xl flex-col overflow-hidden rounded-xl bg-paper shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-line bg-wash px-5 py-4">
@@ -57,7 +57,7 @@ export function NewMailDialog({
             <MailIcon className="h-5 w-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-bold text-ink">{title}</p>
+            <p className="truncate text-lg font-bold text-ink">{title}</p>
             <p className="text-sm text-muted">{fmtDate(items[0]?.at ?? null)}</p>
           </div>
           <button
