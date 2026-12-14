@@ -136,7 +136,7 @@ export default function SiteStory() {
           {data.publish_at ? ` · ${fmtDate(data.publish_at)}` : ''}
         </p>
 
-        <ShareRow article={data} storyUrl={`${window.location.origin}/site/story/${data.id}`} />
+        <ShareRow article={data} storyUrl={`https://www.180news.co.za/story/${data.id}`} />
 
         {data.image_url && (
           <figure className="mt-6">

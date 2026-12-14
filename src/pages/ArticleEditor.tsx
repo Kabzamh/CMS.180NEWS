@@ -596,7 +596,7 @@ export default function ArticleEditor() {
   // apps without a server-side Graph API integration), plus a ready-made
   // caption staff can paste straight into a Facebook post or WhatsApp
   // status update.
-  const storyShareUrl = article ? `${window.location.origin}/site/story/${article.id}` : '';
+  const storyShareUrl = article ? `https://www.180news.co.za/story/${article.id}` : '';
   const shareCaption = article
     ? [article.headline, article.summary, storyShareUrl].filter(Boolean).join('\n\n')
     : '';
