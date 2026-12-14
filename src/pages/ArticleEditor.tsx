@@ -15,6 +15,7 @@ import { MediaPlayer, parseYouTubeId } from '../components/MediaPlayer';
 import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech';
 import { IMAGE_SHAPES } from '../lib/types';
 import type { Article, ArticleStatus, MediaAsset, MediaEmbed, MediaPlacement, Placement, Section, TranscriptSegment } from '../lib/types';
+import { publicStoryUrl } from '../lib/shareUrl';
 
 const MEDIA_PLACEMENTS: Array<{ id: MediaPlacement; label: string; hint: string }> = [
   { id: 'top', label: 'Above the story', hint: 'Right under the hero image, before the text' },
@@ -596,7 +597,7 @@ export default function ArticleEditor() {
   // apps without a server-side Graph API integration), plus a ready-made
   // caption staff can paste straight into a Facebook post or WhatsApp
   // status update.
-  const storyShareUrl = article ? `https://www.180news.co.za/story/${article.id}` : '';
+  const storyShareUrl = article ? publicStoryUrl(article.id) : '';
   const shareCaption = article
     ? [article.headline, article.summary, storyShareUrl].filter(Boolean).join('\n\n')
     : '';

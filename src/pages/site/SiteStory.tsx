@@ -7,6 +7,7 @@ import { Spinner, ErrorBox, fmtDate } from '../../components/ui';
 import { MediaPlayer } from '../../components/MediaPlayer';
 import { AdBanner, pickAds } from '../../components/AdBanner';
 import type { AdSlot, Article } from '../../lib/types';
+import { publicStoryUrl } from '../../lib/shareUrl';
 
 /** Reader-facing share row — opens Facebook's and WhatsApp's own share
  * dialogs with the story's headline and canonical link, plus a one-click
@@ -136,7 +137,7 @@ export default function SiteStory() {
           {data.publish_at ? ` · ${fmtDate(data.publish_at)}` : ''}
         </p>
 
-        <ShareRow article={data} storyUrl={`https://www.180news.co.za/story/${data.id}`} />
+        <ShareRow article={data} storyUrl={publicStoryUrl(data.id)} />
 
         {data.image_url && (
           <figure className="mt-6">
