@@ -8,6 +8,7 @@ import { MediaPlayer } from '../../components/MediaPlayer';
 import { AdBanner, pickAds } from '../../components/AdBanner';
 import type { AdSlot, Article } from '../../lib/types';
 import { publicStoryUrl } from '../../lib/shareUrl';
+import { shortArticleUrl } from '../../lib/shortUrl';
 
 /** Reader-facing share row — opens Facebook's and WhatsApp's own share
  * dialogs with the story's headline and canonical link, plus a one-click
@@ -15,20 +16,36 @@ import { publicStoryUrl } from '../../lib/shareUrl';
  * but for anyone reading a published story on the public site. */
 function ShareRow({ article, storyUrl }: { article: Article; storyUrl: string }) {
   const [copied, setCopied] = useState(false);
+  const [minted, setMinted] = useState<{ key: string; url: string } | null>(null);
+
+  // Swap the full story link for the short /s/ code as soon as the newsroom
+  // mints one; the full link stays in place until then (and forever if the
+  // newsroom is unreachable) so sharing never waits on the shortener.
+  useEffect(() => {
+    const key = `${article.id}:${storyUrl}`;
+    let alive = true;
+    void shortArticleUrl(article.id).then((short) => {
+      if (alive) setMinted({ key, url: short });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [storyUrl, article.id]);
+  const url = minted && minted.key === `${article.id}:${storyUrl}` ? minted.url : storyUrl;
 
   const shareToFacebook = () => {
-    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(storyUrl)}&quote=${encodeURIComponent(article.headline)}`;
-    window.open(url, 'facebook-share', 'noopener,noreferrer,width=600,height=640');
+    const target = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(article.headline)}`;
+    window.open(target, 'facebook-share', 'noopener,noreferrer,width=600,height=640');
   };
 
   const shareToWhatsApp = () => {
-    const text = `${article.headline}\n\n${storyUrl}`;
+    const text = `${article.headline}\n\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(storyUrl);
+      await navigator.clipboard.writeText(url);
     } catch {
       /* clipboard unavailable — the link is still visible in the address bar */
     }

@@ -16,6 +16,7 @@ import { getSpeechRecognition, type SpeechRecognitionLike } from '../lib/speech'
 import { IMAGE_SHAPES } from '../lib/types';
 import type { Article, ArticleStatus, MediaAsset, MediaEmbed, MediaPlacement, Placement, Section, TranscriptSegment } from '../lib/types';
 import { publicStoryUrl } from '../lib/shareUrl';
+import { shortArticleUrl } from '../lib/shortUrl';
 
 const MEDIA_PLACEMENTS: Array<{ id: MediaPlacement; label: string; hint: string }> = [
   { id: 'top', label: 'Above the story', hint: 'Right under the hero image, before the text' },
@@ -597,7 +598,26 @@ export default function ArticleEditor() {
   // apps without a server-side Graph API integration), plus a ready-made
   // caption staff can paste straight into a Facebook post or WhatsApp
   // status update.
-  const storyShareUrl = article ? publicStoryUrl(article.id) : '';
+  const articleId = article?.id;
+  const [mintedShare, setMintedShare] = useState<{ id: number | string; url: string } | null>(null);
+  useEffect(() => {
+    if (articleId == null) return;
+    let alive = true;
+    void shortArticleUrl(articleId).then((url) => {
+      if (alive) setMintedShare({ id: articleId, url });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [articleId]);
+  // Full link until the short code arrives (or forever, if the newsroom is
+  // unreachable) — sharing never waits on the shortener.
+  const storyShareUrl =
+    articleId == null
+      ? ''
+      : mintedShare && mintedShare.id === articleId
+        ? mintedShare.url
+        : publicStoryUrl(articleId);
   const shareCaption = article
     ? [article.headline, article.summary, storyShareUrl].filter(Boolean).join('\n\n')
     : '';
