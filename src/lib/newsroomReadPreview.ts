@@ -759,6 +759,7 @@ export async function newsroomReadPreview(
       p_article_id: articleId ? Number(articleId) : null,
       p_path: String(body.path || body.page_path || ''),
       p_kind: String(body.kind || 'view'),
+      p_ad_id: body.ad_id ? Number(body.ad_id) : null,
     });
   }
 
