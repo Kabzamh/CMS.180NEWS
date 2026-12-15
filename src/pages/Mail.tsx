@@ -598,7 +598,7 @@ export default function MailPage() {
           onClick={() => setSelectedId(null)}
         >
           <div
-            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-paper shadow-2xl"
+            className="flex max-h-[92vh] w-[96vw] max-w-7xl flex-col overflow-hidden rounded-xl bg-paper shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-1 border-b border-line bg-wash px-3 py-2">
