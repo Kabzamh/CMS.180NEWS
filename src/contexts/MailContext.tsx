@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { MAIL, chime, deviceAlerts, mailPath, type MailSummary, type SyncResult } from '../lib/mail';
 import { NewMailDialog } from '../components/NewMailDialog';
-import { useMember } from './AuthContext';
+import { useAuth } from './AuthContext';
 
 interface MailState extends MailSummary {
   /** Unread mail plus unread alerts. */
@@ -25,13 +25,15 @@ const POLL_MS = 30000;
  * a note on screen, and on this device a browser notification and a sound if they are switched on.
  */
 export function MailProvider({ children }: { children: ReactNode }) {
-  const member = useMember();
+  const member = useAuth().member;
   const navigate = useNavigate();
   const location = useLocation();
   const [summary, setSummary] = useState<MailSummary>(EMPTY);
   /** Fresh mail waiting in the pop-up; null once dismissed or opened. */
   const [incoming, setIncoming] = useState<MailSummary['recent'] | null>(null);
-  const seenKey = `180news-cms:mail-seen:${member.id}`;
+  // While the desk profile loads, member is null: park the seen-state under
+  // a scratch key so a transient null never opens a spurious window.
+  const seenKey = `180news-cms:mail-seen:${member?.id ?? 0}`;
   const tick = useRef(0);
 
   const announce = useCallback(
@@ -95,7 +97,7 @@ export function MailProvider({ children }: { children: ReactNode }) {
 
   const [imports, setImports] = useState(0);
   const checking = useRef(false);
-  const checkKey = `180news-cms:mail-check:${member.id}`;
+  const checkKey = `180news-cms:mail-check:${member?.id ?? 0}`;
 
   const checkMailbox = useCallback(
     async (now = false): Promise<SyncResult | null> => {

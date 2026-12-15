@@ -4,7 +4,7 @@ import { Bell, BellRing, Mail } from 'lucide-react';
 import { useMail } from '../contexts/MailContext';
 import { mailPath } from '../lib/mail';
 import { timeAgo } from '../lib/format';
-import { cx } from './ui';
+import { cn } from './ui';
 
 /** The bell in the top bar: how much is unread, and the newest few to jump to. */
 export function MailBell() {
@@ -72,7 +72,7 @@ export function MailBell() {
               {mail.recent.map((item) => (
                 <li key={item.id}>
                   <Link to={mailPath(item)} className="flex items-start gap-3 px-4 py-3 hover:bg-wash">
-                    <span aria-hidden="true" className={cx('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center', item.kind === 'alert' ? 'bg-brand-tint text-brand' : 'bg-navy-tint text-navy')}>
+                    <span aria-hidden="true" className={cn('mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center', item.kind === 'alert' ? 'bg-brand-tint text-brand' : 'bg-navy-tint text-navy')}>
                       {item.kind === 'alert' ? <BellRing className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0">
