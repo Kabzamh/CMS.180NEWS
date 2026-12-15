@@ -64,7 +64,13 @@ export async function newsroomReadPreview(
 
     // Mail: list, directory, counts, sync.
     if (url.searchParams.get('resource') === 'mail') {
-      if (url.searchParams.get('counts') === '1') return rpc('newsroom_mail_counts');
+      if (url.searchParams.get('counts') === '1') {
+        const r = await rpc('newsroom_mail_counts');
+        if (r.status !== 200) return r;
+        const unread = Number((r.body as { unread?: unknown } | null)?.unread ?? 0);
+        // Answer in the desk's MailSummary shape so the provider can consume it.
+        return { status: 200, body: { email: null, counts: { inbox: unread, alerts: 0 }, recent: [] } };
+      }
       if (method === 'POST') {
         const action = (payload as Record<string, unknown>)?.action as string | undefined;
         if (action === 'sync') {

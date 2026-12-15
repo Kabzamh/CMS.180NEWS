@@ -87,9 +87,19 @@ export function MailProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     try {
       const next = await api<MailSummary>(`${MAIL}&counts=1`);
-      setSummary(next);
-      announce(next);
-      return next;
+      // The live newsroom answers the counts route with its own shape
+      // ({ unread }). Never let an unrecognised body replace the summary —
+      // summary.counts drives the whole desk's render, and a bad shape used
+      // to unmount the entire CMS (blank screen after signing in).
+      if (!next || typeof next !== 'object' || typeof next.counts?.inbox !== 'number') return null;
+      const normalized: MailSummary = {
+        email: next.email ?? null,
+        counts: { inbox: next.counts.inbox, alerts: next.counts.alerts ?? 0 },
+        recent: Array.isArray(next.recent) ? next.recent : [],
+      };
+      setSummary(normalized);
+      announce(normalized);
+      return normalized;
     } catch {
       return null; // the next check will try again
     }
