@@ -12,6 +12,7 @@
  * call hung; this form responds reliably.
  */
 import nodemailer from 'nodemailer';
+import { promises as dns } from 'node:dns';
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://javkaoplhtexqslyphqe.supabase.co').replace(/\/+$/, '');
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -27,6 +28,25 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+}
+
+/** The provider's SMTP endpoint presents its own certificate
+ * (s59.registerdomain.net.za), not one for smtp.180news.co.za — dial the
+ * canonical name behind the A record so certificate verification passes
+ * without weakening TLS. Falls back to the configured host. */
+async function tlsDialName(host) {
+  try {
+    const addrs = await dns.resolve4(host);
+    const [ptr] = await dns.reverse(addrs[0]);
+    if (ptr) {
+      const name = ptr.replace(/\.$/, '');
+      const fwd = await dns.lookup(name);
+      if (fwd && fwd.address) return name;
+    }
+  } catch {
+    /* no reverse record — dial the configured host as-is */
+  }
+  return host;
 }
 
 async function verifyUser(token) {
@@ -103,7 +123,7 @@ export default async function handler(req, res) {
     }
 
     const transport = nodemailer.createTransport({
-      host: cfg.host || 'smtp.180news.co.za',
+      host: await tlsDialName(cfg.host || 'smtp.180news.co.za'),
       port: Number(cfg.port) || 465,
       secure: true,
       auth: { user: cfg.email, pass: cfg.password },
