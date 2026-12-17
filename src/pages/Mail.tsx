@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, ApiError, errMsg } from '../lib/api';
+import supabase from '../lib/supabase';
 import { useDebounced } from '../hooks/useLoad';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -214,7 +215,21 @@ export default function MailPage() {
     setFields({});
     try {
       await api('/api/mail', { method: 'POST', body: { to_email: toEmail, subject, body, draft_id: draftId } });
-      flash('Message sent.');
+      // Saved to Sent — now put it on the wire; a delivery failure is said out loud.
+      let deliveryError: string | null = null;
+      try {
+        const token = (await supabase.auth.getSession()).data.session?.access_token ?? null;
+        const resp = await fetch('/api/mail-send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ to: toEmail, subject, body }),
+        });
+        const data = (await resp.json().catch(() => null)) as { error?: string } | null;
+        if (!resp.ok || (data && data.error)) deliveryError = (data && data.error) || `Delivery failed (HTTP ${resp.status}).`;
+      } catch {
+        deliveryError = 'The mail server could not be reached.';
+      }
+      flash(deliveryError ? `Saved in Sent — but delivery failed: ${deliveryError}` : 'Message sent.');
       closeCompose();
       setToEmail('');
       setSubject('');
@@ -673,13 +688,24 @@ export default function MailPage() {
       {compose && (
         <div
           className={cn(
-            'fixed right-3 bottom-0 z-50 flex w-full max-w-[26rem] flex-col overflow-hidden rounded-t-xl bg-paper shadow-2xl ring-1 ring-black/10 sm:right-6',
-            composeMinimized ? 'h-12' : 'h-[32rem] max-h-[80vh]'
+            composeMinimized
+              ? 'fixed right-3 bottom-0 z-50 w-full max-w-[26rem] sm:right-6'
+              : 'fixed inset-0 z-50 flex cursor-default items-center justify-center bg-ink/50 p-3 backdrop-blur-sm sm:p-6'
           )}
+          onClick={composeMinimized ? undefined : () => setComposeMinimized(true)}
           role="dialog"
-          aria-modal="false"
+          aria-modal={!composeMinimized}
           aria-label="New message"
         >
+          <div
+            className={cn(
+              'flex flex-col overflow-hidden bg-paper shadow-2xl',
+              composeMinimized
+                ? 'h-12 w-full rounded-t-xl ring-1 ring-black/10'
+                : 'max-h-[92vh] w-[96vw] max-w-7xl rounded-xl'
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
           <div
             className="flex shrink-0 cursor-pointer items-center justify-between bg-navy-deep px-4 py-2.5 text-white"
             onClick={() => setComposeMinimized((v) => !v)}
@@ -767,6 +793,7 @@ export default function MailPage() {
               </div>
             </form>
           )}
+          </div>
         </div>
       )}
 
