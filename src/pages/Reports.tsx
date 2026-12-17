@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button, Card, CardHead, ErrorBox, Input, PageHeader, Select, Spinner, Toast, fmtDate, fmtNum } from '../components/ui';
 import { api, errMsg } from '../lib/api';
 
-type ReportType = 'activity' | 'audit' | 'analytics' | 'ads' | 'subscribers';
+type ReportType = 'activity' | 'audit' | 'analytics' | 'ads' | 'subscribers' | 'audience';
 
 interface ReportResult {
   ok?: boolean;
@@ -23,6 +23,7 @@ const TYPES: Array<{ id: ReportType; label: string; note: string }> = [
   { id: 'analytics', label: 'Analytics events', note: 'Reads, visits and ad events as they were recorded' },
   { id: 'ads', label: 'Ad performance', note: 'Impressions, clicks and click-through rate' },
   { id: 'subscribers', label: 'Subscribers', note: 'Newsletter sign-ups and their sections' },
+  { id: 'audience', label: 'Audience', note: 'Visits and article reads by area, age group and gender' },
 ];
 
 const PERIODS = [
@@ -57,6 +58,12 @@ const COLUMNS: Record<ReportType, Array<{ key: string; label: string }>> = {
     { key: 'kind', label: 'Event' },
     { key: 'article_id', label: 'Story' },
     { key: 'path', label: 'Path' },
+  ],
+  audience: [
+    { key: 'breakdown', label: 'Breakdown' },
+    { key: 'value', label: 'Value' },
+    { key: 'visits', label: 'Visits' },
+    { key: 'article_reads', label: 'Article reads' },
   ],
   subscribers: [
     { key: 'created_at', label: 'Joined' },
