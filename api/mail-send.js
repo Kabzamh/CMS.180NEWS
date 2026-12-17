@@ -6,6 +6,10 @@
  * Auth: the caller's Supabase session token is verified against /auth/v1/user
  * and then used to call newsroom_mail_send_config, which only answers for
  * signed-in staff and never exposes mailbox passwords to the browser.
+ *
+ * Classic Vercel Node (req, res) handler — the Web Request/Response style
+ * accepted by this project's runtime never returns a response, so every
+ * call hung; this form responds reliably.
  */
 import nodemailer from 'nodemailer';
 
@@ -15,18 +19,14 @@ const PUBLIC_KEY =
   process.env.SUPABASE_PUBLIC_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphdmthb3BsaHRleHFzbHlwaHFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwNTIsImV4cCI6MjEwNTczMjA1Mn0.hQohGkYy6f6UcYd8oNuaU29iRfxljrF0zDG5xqJSXEM';
 
-const CORS = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
-};
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: CORS });
+function cors(res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
 }
 
 async function verifyUser(token) {
@@ -42,18 +42,32 @@ async function verifyUser(token) {
   }
 }
 
-export default async function handler(req) {
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+export default async function handler(req, res) {
+  cors(res);
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
 
   try {
-    const auth = req.headers.get('Authorization') || '';
+    const auth = req.headers.authorization || '';
     const token = auth.replace(/^Bearer\s+/i, '').trim();
-    if (!token) return json({ error: 'Not signed in.' }, 401);
+    if (!token) {
+      res.status(401).json({ error: 'Not signed in.' });
+      return;
+    }
     const user = await verifyUser(token);
-    if (!user) return json({ error: 'Not signed in.' }, 401);
+    if (!user) {
+      res.status(401).json({ error: 'Not signed in.' });
+      return;
+    }
 
-    const body = (await req.json().catch(() => null)) || {};
+    const raw = req.body;
+    const body = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw || {};
     const to = String(body.to || '')
       .split(',')
       .map((s) => s.trim())
@@ -64,9 +78,15 @@ export default async function handler(req) {
       .filter(Boolean);
     const subject = String(body.subject || '').slice(0, 990);
     const text = String(body.body || '').slice(0, 100_000);
-    if (!to.length) return json({ error: 'No recipient.' }, 400);
+    if (!to.length) {
+      res.status(400).json({ error: 'No recipient.' });
+      return;
+    }
     for (const addr of [...to, ...cc]) {
-      if (!EMAIL_RE.test(addr)) return json({ error: `Invalid address: ${addr}` }, 400);
+      if (!EMAIL_RE.test(addr)) {
+        res.status(400).json({ error: `Invalid address: ${addr}` });
+        return;
+      }
     }
 
     // The sending mailbox: staff-only RPC, called with the caller's own token.
@@ -78,7 +98,8 @@ export default async function handler(req) {
     const cfg = await cfgResp.json().catch(() => null);
     if (!cfgResp.ok || !cfg || !cfg.password) {
       const msg = (cfg && (cfg.message || cfg.error)) || 'The sending mailbox is not configured.';
-      return json({ error: msg }, 502);
+      res.status(502).json({ error: msg });
+      return;
     }
 
     const transport = nodemailer.createTransport({
@@ -99,8 +120,8 @@ export default async function handler(req) {
       subject: subject || '(no subject)',
       text,
     });
-    return json({ ok: true, id: info.messageId || null });
+    res.status(200).json({ ok: true, id: info.messageId || null });
   } catch (e) {
-    return json({ error: (e && e.message) || String(e) }, 500);
+    res.status(500).json({ error: (e && e.message) || String(e) });
   }
 }
