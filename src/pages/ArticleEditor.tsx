@@ -17,6 +17,7 @@ import { IMAGE_SHAPES } from '../lib/types';
 import type { Article, ArticleStatus, MediaAsset, MediaEmbed, MediaPlacement, Placement, Section, TranscriptSegment } from '../lib/types';
 import { publicStoryUrl } from '../lib/shareUrl';
 import { shortArticleUrl } from '../lib/shortUrl';
+import { generateVideoThumb, generateVideoThumbFromUrl } from '../lib/videoThumb';
 
 const MEDIA_PLACEMENTS: Array<{ id: MediaPlacement; label: string; hint: string }> = [
   { id: 'top', label: 'Above the story', hint: 'Right under the hero image, before the text' },
@@ -158,7 +159,9 @@ export default function ArticleEditor() {
       .then((a) => {
         if (!alive) return;
         setArticle(a);
-        setForm(fromArticle(a));
+        const loaded = fromArticle(a);
+        setForm(loaded);
+        void backfillClipThumbnails(loaded.media);
       })
       .catch((e) => alive && setError(errMsg(e)))
       .finally(() => alive && setLoading(false));
@@ -178,13 +181,16 @@ export default function ArticleEditor() {
         : status === 'published'
           ? article?.publish_at || new Date().toISOString()
           : article?.publish_at || null;
+    // With no photo chosen, the first clip's still becomes the hero, so the
+    // app's cards and the forwarded-link preview always have a picture.
+    const heroImage = form.image_url || form.media.find((m) => m.thumbnail)?.thumbnail || null;
     return {
       headline: form.headline.trim(),
       summary: form.summary,
       body: form.body,
       section: form.section,
       tags: form.tags,
-      image_url: form.image_url,
+      image_url: heroImage,
       image_caption: form.image_caption,
       image_credit: form.image_credit,
       author_name: form.author_name,
@@ -242,6 +248,33 @@ export default function ArticleEditor() {
     });
   };
 
+  /** Older video clips were saved before their still was captured. Opening
+   * the story generates the frame from the stored file and holds it in the
+   * form — nothing is written until the editor saves. */
+  const backfillClipThumbnails = async (embeds: MediaEmbed[]) => {
+    const pending = embeds.filter((m) => m.kind === 'video' && !m.thumbnail && m.url);
+    if (!pending.length) return;
+    const patched = [...embeds];
+    for (const clip of pending) {
+      try {
+        const blob = await generateVideoThumbFromUrl(clip.url);
+        if (!blob) continue;
+        const name = `${clip.file_name || 'video'}.jpg`;
+        const row = await uploadFile(new File([blob], name, { type: 'image/jpeg' }));
+        if (!row.url) continue;
+        const idx = patched.findIndex((x) => x.url === clip.url && x.kind === clip.kind);
+        if (idx >= 0) patched[idx] = { ...patched[idx], thumbnail: row.url };
+      } catch {
+        /* leave the clip as it was */
+      }
+    }
+    setForm((f) =>
+      f.media.length === embeds.length && f.media.every((x, i) => x.url === embeds[i].url)
+        ? { ...f, media: patched }
+        : f,
+    );
+  };
+
   const onUpload = async (file: File) => {
     try {
       const row = await uploadFile(file);
@@ -261,6 +294,20 @@ export default function ArticleEditor() {
       const row = await uploadFile(file);
       const kind: MediaEmbed['kind'] =
         row.kind === 'audio' || row.content_type?.startsWith('audio/') ? 'audio' : 'video';
+      // A video gets a still frame so cards and forwarded links have a picture.
+      let thumbnail: string | null = null;
+      if (kind === 'video') {
+        try {
+          const thumbBlob = await generateVideoThumb(file);
+          if (thumbBlob) {
+            const thumbFile = new File([thumbBlob], `${file.name}.jpg`, { type: 'image/jpeg' });
+            const thumbRow = await uploadFile(thumbFile);
+            thumbnail = thumbRow.url || null;
+          }
+        } catch {
+          /* the clip still attaches without a still */
+        }
+      }
       const embed: MediaEmbed = {
         kind,
         url: row.url,
@@ -275,6 +322,7 @@ export default function ArticleEditor() {
         content_type: row.content_type,
         size: row.size,
         file_name: row.file_name,
+        ...(thumbnail ? { thumbnail } : {}),
       };
       set({ media: [...form.media, embed] });
       media.reload(true);
@@ -561,6 +609,7 @@ export default function ArticleEditor() {
       kind: 'youtube',
       url: `https://www.youtube.com/watch?v=${id}`,
       youtube_id: id,
+      thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
       title: '',
       caption: '',
       credit: '',

@@ -772,7 +772,7 @@ export async function newsroomReadPreview(
     // the tables (this desk is signed in, so RLS lets it read), writes and
     // the homepage go through the public SECURITY DEFINER RPCs.
     const STORY_KEYS = ['headline', 'summary', 'body', 'section', 'tags', 'image_url', 'image_caption', 'image_credit', 'author_name', 'placement', 'publish_at', 'created_at', 'updated_at'];
-    const CLIP_KEYS = ['type', 'kind', 'url', 'youtube_id', 'youtubeId', 'title', 'caption', 'credit', 'slot', 'position', 'width', 'height', 'content_type', 'contentType'];
+    const CLIP_KEYS = ['type', 'kind', 'url', 'youtube_id', 'youtubeId', 'title', 'caption', 'credit', 'slot', 'position', 'width', 'height', 'content_type', 'contentType', 'thumbnail'];
     type Row = { id?: number; key?: string; value?: unknown; data?: Record<string, unknown> };
     const selectKeys = (source: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> =>
       Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));

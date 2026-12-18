@@ -8,21 +8,40 @@ export async function generateVideoThumb(file: File): Promise<Blob | null> {
   // Only attempt for video files
   if (!file.type.startsWith('video/')) return null;
 
+  const url = URL.createObjectURL(file);
+  try {
+    return await captureVideoFrame(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * The same frame capture straight from a file already in storage — used to
+ * give older video clips (saved before their still was captured) a
+ * thumbnail when the story is opened in the editor.
+ */
+export async function generateVideoThumbFromUrl(src: string): Promise<Blob | null> {
+  if (!/^https?:\/\//i.test(src)) return null;
+  return captureVideoFrame(src);
+}
+
+async function captureVideoFrame(src: string): Promise<Blob | null> {
   // Use a modest resolution for the thumbnail
   const WIDTH = 480;
   const seekTime = 0.5; // seek to 0.5 seconds in for a representative frame
 
   return new Promise<Blob | null>((resolve) => {
-    const url = URL.createObjectURL(file);
     const video = document.createElement('video');
     video.preload = 'metadata';
     video.muted = true;
     video.playsInline = true;
-    video.src = url;
+    // Remote frames must be CORS-clean or the canvas cannot be read.
+    video.crossOrigin = 'anonymous';
+    video.src = src;
 
     let settled = false;
     const cleanup = () => {
-      URL.revokeObjectURL(url);
       video.removeAttribute('src');
       video.load();
     };

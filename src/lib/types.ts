@@ -79,6 +79,10 @@ export interface MediaEmbed {
   content_type?: string | null;
   size?: number | null;
   file_name?: string | null;
+  /** Still frame for a video clip — captured when the clip is attached.
+   * YouTube clips carry their public frame; the app shows either one as
+   * the story's picture when no hero photo was chosen. */
+  thumbnail?: string | null;
   transcript?: string;
   segments?: TranscriptSegment[];
 }
