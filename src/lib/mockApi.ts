@@ -1760,6 +1760,27 @@ export async function mockRequest(
           adImpressions: impressions.length,
           adSpend: Math.round(totalSpend * 100) / 100,
         },
+        audience: {
+          area: [
+            { value: 'Gauteng', visits: 145, reads: 39 },
+            { value: 'Western Cape', visits: 62, reads: 24 },
+            { value: 'KwaZulu-Natal', visits: 41, reads: 15 },
+            { value: 'Not shared', visits: 7093, reads: 2968 },
+          ],
+          age: [
+            { value: '25–34', visits: 168, reads: 61 },
+            { value: '35–44', visits: 137, reads: 36 },
+            { value: '45–54', visits: 74, reads: 22 },
+            { value: '18–24', visits: 52, reads: 18 },
+            { value: 'Not shared', visits: 7093, reads: 2968 },
+          ],
+          gender: [
+            { value: 'Male', visits: 231, reads: 84 },
+            { value: 'Female', visits: 176, reads: 63 },
+            { value: 'Non-binary', visits: 9, reads: 3 },
+            { value: 'Not shared', visits: 7093, reads: 2968 },
+          ],
+        },
         topStories,
         byCategory,
         topPages,

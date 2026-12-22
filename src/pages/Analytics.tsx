@@ -8,6 +8,45 @@ import { ActivityTimeline } from '../components/ActivityTimeline';
 
 const PERIODS = [7, 30, 90];
 const PALETTE = ['#890303', '#030689', '#0d9488', '#d97706', '#7c3aed', '#be185d', '#059669', '#2563eb'];
+const AGE_ORDER = ['Under 18', '18–24', '25–34', '35–44', '45–54', '55–64', '65+', 'Prefer not to say'];
+const GENDER_ORDER = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
+
+type AudienceRow = { value: string; visits: number; reads?: number };
+
+/** Age and gender read best in their natural order, not by busiest first. */
+function ordered(rows: AudienceRow[] | undefined, order: string[]): AudienceRow[] {
+  return [...(rows || [])].sort((a, b) => {
+    const ia = order.indexOf(a.value);
+    const ib = order.indexOf(b.value);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (b.visits || 0) - (a.visits || 0);
+  });
+}
+
+/** Column chart of visits per group — the Facebook-style audience split.
+ * "Not shared" is left out of the columns so one big bucket cannot flatten
+ * every real value; the identified total is shown above the charts instead. */
+function BarGraph({ rows, color, empty }: { rows?: AudienceRow[]; color: string; empty: string }) {
+  const shown = (rows || []).filter((r) => r.value !== 'Not shared' && r.visits > 0);
+  if (!shown.length) return <p className="px-5 py-10 text-center text-[15px] leading-relaxed text-muted">{empty}</p>;
+  const max = Math.max(1, ...shown.map((r) => r.visits));
+  return (
+    <div className="flex h-60 items-end gap-1.5 px-4 pb-4 pt-3 sm:gap-3">
+      {shown.map((r) => (
+        <div key={r.value} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+          <span className="text-[11px] font-extrabold tabular-nums text-ink">{fmtNum(r.visits)}</span>
+          <div
+            className="w-full max-w-12"
+            style={{ height: `${Math.max(6, Math.round((r.visits / max) * 132))}px`, backgroundColor: color }}
+            title={`${r.value}: ${fmtNum(r.visits)} visits`}
+          />
+          <span className="w-full truncate text-center text-[10.5px] font-bold text-muted" title={r.value}>
+            {r.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
@@ -22,6 +61,10 @@ export default function AnalyticsPage() {
   }, []);
 
   const m = data && data.days === days ? data : null;
+  const areaRows = ((m?.audience?.area || []) as AudienceRow[]).filter((r) => r.value !== 'Not shared').slice(0, 8);
+  const identified = ((m?.audience?.area || []) as AudienceRow[])
+    .filter((r) => r.value !== 'Not shared')
+    .reduce((n, r) => n + (r.visits || 0), 0);
   const maxStory = m?.topStories?.length ? Math.max(1, ...m.topStories.map((b: any) => b.reads)) : 1;
   const maxCat = m?.byCategory?.length ? Math.max(1, ...m.byCategory.map((b: any) => b.reads)) : 1;
   const maxPage = m?.topPages?.length ? Math.max(1, ...m.topPages.map((b: any) => b.hits)) : 1;
@@ -73,6 +116,41 @@ export default function AnalyticsPage() {
               </li>
             ))}
           </ul>
+
+          <div className="mb-6">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-ink">Audience</h2>
+              <p className="text-sm text-muted">
+                {fmtNum(identified)} visits identified · last {days} days
+              </p>
+            </div>
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <Card>
+                <CardHead title="Area" note="Visits by province" />
+                <BarGraph
+                  rows={areaRows}
+                  color="#890303"
+                  empty="No areas shared yet. Readers answer a one-time optional ask in the app — the charts fill in as they do."
+                />
+              </Card>
+              <Card>
+                <CardHead title="Age group" note="Visits by age band" />
+                <BarGraph
+                  rows={ordered(m?.audience?.age, AGE_ORDER)}
+                  color="#030689"
+                  empty="No ages shared yet. Readers answer a one-time optional ask in the app — the charts fill in as they do."
+                />
+              </Card>
+              <Card>
+                <CardHead title="Gender" note="Visits by gender" />
+                <BarGraph
+                  rows={ordered(m?.audience?.gender, GENDER_ORDER)}
+                  color="#0d9488"
+                  empty="No genders shared yet. Readers answer a one-time optional ask in the app — the charts fill in as they do."
+                />
+              </Card>
+            </div>
+          </div>
 
           <div className="mb-6 grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
             <Card>
