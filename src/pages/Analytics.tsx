@@ -177,7 +177,7 @@ export default function AnalyticsPage() {
 
           <div className="mb-6 grid items-start gap-6 lg:grid-cols-2">
             <Card>
-              <CardHead title="Ad performance (CPC)" note={`Impressions, clicks, CTR & spend · last ${days} days`} />
+              <CardHead title="Ad performance (CPC + CPM)" note={`Impressions, clicks, CTR & spend · last ${days} days`} />
               {!m.adPerformance?.length ? (
                 <p className="px-5 py-6 text-[15px] text-muted">No ad slots yet. Configure banners under Ads control.</p>
               ) : (
@@ -192,7 +192,7 @@ export default function AnalyticsPage() {
                         </div>
                         {b.advertiser && <p className="text-sm text-muted">{b.advertiser}</p>}
                         <p className="mt-1 text-xs text-muted">
-                          {fmtNum(b.impressions ?? 0)} imps · CTR {b.ctr ?? 0}% · CPC R{b.cpc ?? 0}
+                          {fmtNum(b.impressions ?? 0)} imps · CTR {b.ctr ?? 0}% · CPC R{b.cpc ?? 0} · CPM R{b.cpm ?? 0}
                         </p>
                         <div className="mt-2 h-2 bg-wash">
                           <div className="h-2" style={{ width: `${(b.clicks / maxAd) * 100}%`, backgroundColor: PALETTE[i % PALETTE.length] }} />

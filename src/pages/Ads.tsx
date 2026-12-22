@@ -358,16 +358,16 @@ export default function AdsPage() {
                         step="0.01"
                         value={f.cost_per_click ?? 0}
                         onChange={(e) => patchForm(ad.id, { cost_per_click: e.target.value === '' ? 0 : Number(e.target.value) })}
-                        hint={`${f.currency || 'ZAR'} per click`}
+                        hint={`${f.currency || 'ZAR'} per click · CPC`}
                       />
                       <Input
-                        label="Cost per 1,000 views"
+                        label="Cost per 1,000 impressions"
                         type="number"
                         min={0}
                         step="0.01"
                         value={f.cost_per_mille ?? 0}
                         onChange={(e) => patchForm(ad.id, { cost_per_mille: e.target.value === '' ? 0 : Number(e.target.value) })}
-                        hint="CPM rate"
+                        hint={`${f.currency || 'ZAR'} per 1,000 views · CPM`}
                       />
                     </div>
                     <Toggle
