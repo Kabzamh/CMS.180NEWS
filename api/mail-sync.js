@@ -31,7 +31,14 @@ export default async function handler(req, res) {
 
   try {
     const auth = req.headers.authorization || '';
-    const token = auth.replace('Bearer ', '');
+    const token = auth.replace('Bearer ', '').trim();
+    // Staff-only: the edge function validates this session token. Never fall
+    // back to the service-role key for an unauthenticated caller — that would
+    // let anyone on the internet trigger an IMAP sync.
+    if (!token) {
+      res.status(401).json({ ok: false, error: 'Sign in required.' });
+      return;
+    }
 
     const resp = await fetch(`${SUPABASE_URL}/functions/v1/mail-sync`, {
       method: 'POST',
