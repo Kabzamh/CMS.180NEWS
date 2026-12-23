@@ -1587,6 +1587,14 @@ export async function mockRequest(
       notice: { enabled: false, text: '' },
       elections_update: { enabled: false, title: '', text: '' },
       contact: { email: 'newsroom@180news.co.za', phone: '+2781 659 6218', ads_phone: '+2781 659 6218' },
+      social: {
+        accounts: [
+          { platform: 'whatsapp', url: 'https://www.whatsapp.com/channel/0029VbBLaNJLY6d9zl6t6Z43', enabled: true },
+          { platform: 'instagram', url: 'https://www.instagram.com/180degressnews/', enabled: true },
+          { platform: 'x', url: 'https://x.com/180DegreesNews', enabled: true },
+          { platform: 'facebook', url: 'https://www.facebook.com/profile.php?id=61577988715628', enabled: true },
+        ],
+      },
       comments: { enabled: true, hold: true },
       ads_enabled: true,
       live_updates: { enabled: true },

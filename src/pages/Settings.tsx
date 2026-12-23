@@ -7,6 +7,27 @@ import type { EmailAccountRow, TeamMember } from '../lib/types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/** The footer's social icons, in the order they appear on the site. */
+const SOCIAL_PLATFORMS = [
+  { platform: 'whatsapp', label: 'WhatsApp channel' },
+  { platform: 'instagram', label: 'Instagram' },
+  { platform: 'x', label: 'X (Twitter)' },
+  { platform: 'facebook', label: 'Facebook' },
+] as const;
+
+const DEFAULT_SOCIAL = {
+  accounts: SOCIAL_PLATFORMS.map(({ platform }, i) => ({
+    platform,
+    url: [
+      'https://www.whatsapp.com/channel/0029VbBLaNJLY6d9zl6t6Z43',
+      'https://www.instagram.com/180degressnews/',
+      'https://x.com/180DegreesNews',
+      'https://www.facebook.com/profile.php?id=61577988715628',
+    ][i],
+    enabled: true,
+  })),
+};
+
 function SettingBlock({
   title,
   note,
@@ -271,6 +292,65 @@ export default function SettingsPage() {
               <Input label="Advertising number" optional type="tel" disabled={saving} value={d.ads_phone || ''} onChange={(e) => setD({ ads_phone: e.target.value })} hint="For businesses that want to book an advert." />
             </>
           )}
+        </SettingBlock>
+
+        <SettingBlock
+          title="Social accounts"
+          note="Footer icons on the 180news site — leave a link empty to drop that icon"
+          settingKey="social"
+          saved={s.social || DEFAULT_SOCIAL}
+          onSaved={settings.setData}
+          validate={(d) => {
+            const f: Record<string, string> = {};
+            const accounts = Array.isArray(d.accounts) ? d.accounts : [];
+            for (const a of accounts) {
+              if (!a?.enabled) continue;
+              const url = String(a.url || '').trim();
+              if (!url) f[a.platform] = 'Add the link or switch this off.';
+              else if (!/^https:\/\/\S+$/.test(url)) f[a.platform] = 'Use a full https:// link.';
+            }
+            return f;
+          }}
+        >
+          {(d, setD, f, saving) => {
+            const accounts: Array<{ platform: string; url: string; enabled: boolean }> = Array.isArray(d.accounts)
+              ? d.accounts
+              : [];
+            const setAccount = (platform: string, patch: { url?: string; enabled?: boolean }) =>
+              setD({
+                accounts: SOCIAL_PLATFORMS.map(({ platform: p }) => {
+                  const current = accounts.find((a) => a?.platform === p) || { platform: p, url: '', enabled: false };
+                  return p === platform ? { ...current, ...patch } : current;
+                }),
+              });
+            return (
+              <>
+                {SOCIAL_PLATFORMS.map(({ platform, label }) => {
+                  const account = accounts.find((a) => a?.platform === platform) || { platform, url: '', enabled: false };
+                  return (
+                    <div key={platform} className="flex flex-wrap items-end gap-3">
+                      <Input
+                        className="min-w-0 flex-1"
+                        label={label}
+                        optional={!account.enabled}
+                        placeholder="https://…"
+                        disabled={saving}
+                        value={account.url || ''}
+                        onChange={(e) => setAccount(platform, { url: e.target.value })}
+                        error={f[platform]}
+                      />
+                      <Toggle
+                        label="Show"
+                        checked={account.enabled}
+                        disabled={saving}
+                        onChange={(v) => setAccount(platform, { enabled: v })}
+                      />
+                    </div>
+                  );
+                })}
+              </>
+            );
+          }}
         </SettingBlock>
 
         <EmailAccountsCard />
