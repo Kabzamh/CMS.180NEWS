@@ -547,6 +547,15 @@ export async function newsroomReadPreview(
     return { status: 405, body: { error: 'Method not allowed.' } };
   }
 
+  if (url.pathname === '/api/social/autopost') {
+    if (method === 'GET') return rpc('newsroom_social_autopost_prefs');
+    if (method === 'POST') {
+      const p = (payload ?? {}) as Record<string, unknown>;
+      return rpc('newsroom_social_autopost_set', { p_enabled: p.enabled === true || p.enabled === 'true' });
+    }
+    return { status: 405, body: { error: 'Method not allowed.' } };
+  }
+
   // --------------------------------------------------------------- settings
   if (url.pathname === '/api/settings') {
     if (url.searchParams.get('resource') === 'homepage') {

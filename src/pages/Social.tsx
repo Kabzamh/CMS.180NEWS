@@ -3,7 +3,7 @@ import { Plus, Share2, Trash2 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, errMsg } from '../lib/api';
 import {
-  PageHeader, Card, CardHead, Button, Input, TextArea, Badge, Spinner, ErrorBox, Toast, Empty, fmtDate,
+  PageHeader, Card, CardHead, Button, Input, TextArea, Badge, Spinner, ErrorBox, Toast, Empty, Toggle, fmtDate,
 } from '../components/ui';
 
 type Platform = 'facebook' | 'instagram' | 'x';
@@ -83,6 +83,7 @@ function statusTone(status: SocialAccount['status']): string {
 export default function Social() {
   const accounts = useApi<SocialAccount[]>(() => api('/api/social/accounts'), []);
   const posts = useApi<SocialPost[]>(() => api('/api/social/posts'), []);
+  const autopost = useApi<{ enabled: boolean }>(() => api('/api/social/autopost'), []);
 
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -244,6 +245,17 @@ export default function Social() {
     }
   };
 
+  const flipAutopost = async () => {
+    const next = !(autopost.data?.enabled ?? true);
+    try {
+      await api('/api/social/autopost', { method: 'POST', body: { enabled: next } });
+      autopost.setData({ enabled: next });
+      setToast(next ? 'Auto-posting is on — new articles will post automatically.' : 'Auto-posting is off.');
+    } catch (err) {
+      setToast(errMsg(err));
+    }
+  };
+
   const xLength = content.length + (link ? link.length + 1 : 0);
   const postList = posts.data ?? [];
 
@@ -297,6 +309,25 @@ export default function Social() {
         <p className="mt-3 rounded-lg bg-navy-tint px-3 py-2 text-sm text-navy">
           WhatsApp Channels have no posting API — share there from the WhatsApp app itself.
         </p>
+      </Card>
+
+      <Card>
+        <CardHead
+          title="Auto-posting"
+          note="When on, every newly published article is posted to your connected accounts automatically — headline, story link, hero image, plus the YouTube link or video when the story has one."
+        />
+        {autopost.error && <ErrorBox message={autopost.error} />}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Toggle
+            label={autopost.data?.enabled ?? true ? 'Auto-post new articles' : 'Auto-post new articles (off)'}
+            checked={autopost.data?.enabled ?? true}
+            disabled={autopost.loading || !autopost.data}
+            onChange={() => void flipAutopost()}
+          />
+          <span className="text-sm text-muted">
+            {connected.length} account{connected.length === 1 ? '' : 's'} connected
+          </span>
+        </div>
       </Card>
 
       <div className="grid gap-4 md:grid-cols-3">
