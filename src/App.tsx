@@ -20,6 +20,7 @@ import Analytics from './pages/Analytics';
 import Reports from './pages/Reports';
 import Logs from './pages/Logs';
 import Settings from './pages/Settings';
+import Social from './pages/Social';
 import Users from './pages/Users';
 import Account from './pages/Account';
 import Notifications from './pages/Notifications';
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="analytics" element={<Analytics />} />
             <Route path="reports" element={<Reports />} />
             <Route path="records" element={<Logs />} />
+            <Route path="social" element={<Social />} />
             <Route path="settings" element={<Settings />} />
             <Route path="users" element={<Users />} />
             <Route path="account" element={<Account />} />

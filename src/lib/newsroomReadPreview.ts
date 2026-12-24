@@ -517,6 +517,36 @@ export async function newsroomReadPreview(
     }
   }
 
+  // ---------------------------------------------------------------- social
+  if (url.pathname === '/api/social/accounts') {
+    if (method === 'GET') return rpc('newsroom_social_accounts_read');
+    if (method === 'POST') {
+      const p = (payload ?? {}) as Record<string, unknown>;
+      if (p.action === 'disconnect') return rpc('newsroom_social_account_disconnect', { p_id: Number(p.id) });
+      return rpc('newsroom_social_account_save', {
+        p_platform: String(p.platform ?? ''),
+        p_patch: (p.patch ?? {}) as Record<string, unknown>,
+      });
+    }
+    return { status: 405, body: { error: 'Method not allowed.' } };
+  }
+  if (url.pathname === '/api/social/posts') {
+    if (method === 'GET') return rpc('newsroom_social_posts_read');
+    if (method === 'POST') {
+      const p = (payload ?? {}) as Record<string, unknown>;
+      if (p.action === 'cancel') return rpc('newsroom_social_post_cancel', { p_id: Number(p.id) });
+      const ids = Array.isArray(p.account_ids) ? (p.account_ids as unknown[]).map(Number) : [];
+      return rpc('newsroom_social_post_create', {
+        p_content: String(p.content ?? ''),
+        p_link: String(p.link ?? ''),
+        p_image_url: String(p.image_url ?? ''),
+        p_account_ids: ids,
+        p_schedule_at: p.schedule_at ? String(p.schedule_at) : null,
+      });
+    }
+    return { status: 405, body: { error: 'Method not allowed.' } };
+  }
+
   // --------------------------------------------------------------- settings
   if (url.pathname === '/api/settings') {
     if (url.searchParams.get('resource') === 'homepage') {
